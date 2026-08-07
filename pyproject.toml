@@ -1,0 +1,38 @@
+[project]
+name = "bq-flywheel-agent"
+version = "0.1.0"
+description = "GEAP Agent Runtime service for BQ OTel trace analysis, custom rubric scoring, and failure clustering for coordinator agents."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "google-cloud-bigquery>=3.25.0",
+    "google-genai>=0.1.0",
+    "opentelemetry-api>=1.25.0",
+    "pydantic>=2.7.0",
+    "pytest>=8.0.0",
+    "ruff>=0.4.0",
+]
+
+[project.scripts]
+bq-flywheel = "bq_flywheel_agent.cli:main"
+
+
+[[tool.uv.index]]
+name = "pypi"
+url = "https://pypi.org/simple"
+default = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+ignore = []
+
+[tool.ruff.lint.isort]
+known-first-party = ["bq_flywheel_agent"]

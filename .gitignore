@@ -1,0 +1,29 @@
+# Environment & Secret files
+.env
+*.env.local
+
+# Python virtual environment & build outputs
+.venv/
+venv/
+ENV/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.python-version
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+
+# Tooling caches
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+
+# OS / Editor specific
+.DS_Store
+.idea/
+.vscode/
