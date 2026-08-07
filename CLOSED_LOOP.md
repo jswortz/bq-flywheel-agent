@@ -16,8 +16,8 @@ ADK user simulation ─▶ coordinator (Agent Engine) ─▶ OTel traces ─▶ 
 | Component | Resource |
 | :--- | :--- |
 | Gemini Enterprise app | `…/engines/gemini-enterprise-17634901_1763490144996` |
-| **BQ Flywheel Agent** (Agent Runtime) | `reasoningEngines/8312107245114490880` (`bq-flywheel-ge`) |
-| BQ Flywheel Agent (GE registration, ADK) | `…/assistants/default_assistant/agents/10272321298872311885` |
+| **BQ Flywheel Agent** (Agent Runtime, ADK) | `reasoningEngines/8312107245114490880` (`bq-flywheel-ge`) — GE agent `10272321298872311885` (text answers) |
+| **BQ Flywheel Report (A2UI)** (Cloud Run, A2A) | `https://bq-flywheel-ui-in2bk2mdwa-uc.a.run.app` — GE agent `13008722832208565120` (**renders the interactive canvas**) |
 | Coordinator (original) | `reasoningEngines/5895016748914049024` → GE agent `3686131016255017939` |
 | Coordinator **v2** (shadow, flywheel-improved) | `reasoningEngines/6479142196774699008` → GE agent `3653814507242605162` |
 | Analysis table | `geap_telemetry.otel_spans_v1` |
@@ -33,11 +33,34 @@ Result on real data: **4 GEAP failure clusters** — Tool Quality/retry-loop, Ha
 Tool Calling/schema, and (LLM-judge only) a Tool Output Handling grounding violation on the
 "successful"-looking `tr-live-001` (answered a listing request without calling a tool).
 
-## Phase 2 — Flywheel deployed to GE as an interactive A2UI agent  (`../bq-flywheel-ge`)
-ADK agent (Agent Runtime) with `analyze_failure_clusters` + `SendA2uiToClientToolset`
-(a2ui.org v0.9). Verified: invoking the deployed engine calls the analysis tool then emits
-`send_a2ui_json_to_client` A2UI surfaces. Deploy + publish:
+## Phase 2 — Flywheel in GE, rendering the failure clusters interactively
+
+Two GE registrations, because **GE only renders A2UI over the A2A path**:
+
+1. **ADK agent** (`../bq-flywheel-ge`, Agent Runtime) — `analyze_failure_clusters` +
+   `SendA2uiToClientToolset`. It *emits* A2UI, but when GE invokes it via `:streamQuery` the
+   A2UI extension isn't negotiated, so GE shows only the **text** summary. Good for a text answer.
+2. **A2A + hosted-PNG service** (`../bq-flywheel-ui`, Cloud Run) — the **GE-verified A2UI path**
+   (party-store-ge-a2ui / geap-tour recipe): a deterministic `AgentExecutor` emits
+   `application/json+a2ui` DataParts (artifact `"response"`, echoes `X-A2A-Extensions`), the agent
+   card declares the a2ui v0.8 extension, and — since GE won't render inline HTML live — the canvas
+   is a **native `Image` pointing at a hosted PNG** (rendered from the report HTML via Playwright,
+   served at `/panels/flywheel_report.png`). Verified over JSONRPC: response carries 2 A2UI
+   DataParts + the Image URL. **This is the one that renders the dashboard canvas in GE.**
+
 ```bash
+# A2UI canvas (Cloud Run + A2A) — the one that renders in GE
+cd ../bq-flywheel-ui
+uv run --with playwright python scripts/render_panel.py            # HTML -> app/assets/flywheel_report.png
+gcloud run deploy bq-flywheel-ui --source . --region us-central1 --allow-unauthenticated
+gcloud run services update bq-flywheel-ui --region us-central1 \
+  --update-env-vars APP_URL=https://bq-flywheel-ui-in2bk2mdwa-uc.a.run.app
+agents-cli publish gemini-enterprise \
+  --agent-card-url https://bq-flywheel-ui-in2bk2mdwa-uc.a.run.app/a2a/app/.well-known/agent-card.json \
+  --gemini-enterprise-app-id projects/679926387543/locations/global/collections/default_collection/engines/gemini-enterprise-17634901_1763490144996 \
+  --display-name "BQ Flywheel Report (A2UI)"
+
+# Text-only ADK agent (Agent Runtime)
 cd ../bq-flywheel-ge && agents-cli deploy --project wortz-project-352116 --region us-central1 --no-confirm-project
 agents-cli publish gemini-enterprise --registration-type adk \
   --agent-runtime-id projects/679926387543/locations/us-central1/reasoningEngines/8312107245114490880 \
