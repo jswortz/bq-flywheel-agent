@@ -39,12 +39,26 @@ class BQTraceIngester:
     def fetch_raw_spans(
         self,
         agent_name: str | None = None,
-        hours: float = 24.0,
+        hours: float | None = 24.0,
         limit: int = 1000,
     ) -> list[RawOTelSpan]:
-        """Queries BigQuery table for historical trace spans matching criteria."""
+        """Queries BigQuery table for historical trace spans matching criteria.
+
+        ``hours=None`` drops the time-window filter (all-time), keeping the report
+        reproducible regardless of when it is run. ``hours`` is int-cast into the SQL
+        (injection-safe); ``agent_name`` and ``limit`` are bound parameters.
+        """
         target_agent = agent_name or self.cfg.target_agent_name
         table_id = self.cfg.full_table_id
+
+        time_filter = (
+            ""
+            if hours is None
+            else (
+                "\n              AND start_time >= "
+                f"TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL {int(hours)} HOUR)"
+            )
+        )
 
         query = f"""
         SELECT
@@ -62,8 +76,7 @@ class BQTraceIngester:
         WHERE trace_id IN (
             SELECT DISTINCT trace_id
             FROM `{table_id}`, UNNEST(attributes) attr
-            WHERE attr.key = 'agent.name' AND attr.value = @agent_name
-              AND start_time >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL {int(hours)} HOUR)
+            WHERE attr.key = 'agent.name' AND attr.value = @agent_name{time_filter}
         )
         ORDER BY start_time ASC
         LIMIT @limit

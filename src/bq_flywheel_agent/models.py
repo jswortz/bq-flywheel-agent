@@ -112,15 +112,26 @@ class EvaluationResult(BaseModel):
 
 
 class FailureCategory(str, Enum):
-    """Taxonomy of GEAP failure categories."""
+    """GEAP Automatic Loss Analysis taxonomy (``multi_turn_task_success_v1``).
 
-    TOOL_INTEGRATION = "Tool Integration Failures"
-    CONTROL_FLOW = "Control Flow Failures"
-    CONTEXT_MODEL = "Context & Model Failures"
+    Categories mirror the official GEAP Evaluation & Failure Cluster specification
+    (docs.cloud.google.com/gemini-enterprise-agent-platform/optimize/evaluation/view-results).
+    """
+
+    HALLUCINATION = "Hallucination"
+    INSTRUCTION_FOLLOWING = "Instruction Following"
+    TOOL_CALLING = "Tool Calling"
+    TOOL_OUTPUT_HANDLING = "Tool Output Handling"
+    TOOL_QUALITY = "Tool Quality"
 
 
 class FailureCluster(BaseModel):
-    """GEAP Failure Cluster grouping degraded trajectories."""
+    """GEAP Failure Cluster grouping degraded trajectories.
+
+    ``category`` + ``loss_pattern`` follow the GEAP Automatic Loss Analysis model:
+    each failure is classified into a predefined loss pattern under a taxonomy category,
+    then grouped into a semantic cluster.
+    """
 
     cluster_id: str
     category: FailureCategory
@@ -129,6 +140,8 @@ class FailureCluster(BaseModel):
     frequency: int = 0
     exemplar_trace_ids: list[str] = Field(default_factory=list)
     failure_mode: str = ""
+    loss_pattern: str = ""
+    taxonomy: str = "multi_turn_task_success_v1"
 
 
 class ActionType(str, Enum):
