@@ -1,0 +1,261 @@
+"""Branded A2UI screen builder for the BQ Flywheel failure-cluster dashboard.
+
+Mirrors geap-tour/app/ui_builder.py (party-store-ge-a2ui pattern): one self-contained,
+Google-Cloud-styled HTML panel (inline SVG, no external JS) rendered to a hosted PNG that GE
+shows via the native A2UI ``Image`` component (GE does not render inline WebFrameSrcdoc HTML
+live). ``build_flywheel_command`` wraps it as an A2UI v0.8 command list; the executor tags each
+message as a DataPart ``mimeType=application/json+a2ui``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import html
+import os
+from typing import List
+
+from app.report_data import load_report, metric_summary, recommendation_for
+
+# --- Google Cloud theme ----------------------------------------------------
+BLUE = "#1a73e8"
+BLUE_D = "#1967d2"
+INK = "#202124"
+MUTED = "#5f6368"
+OK = "#137333"
+RED = "#d93025"
+AMBER = "#f29900"
+
+# GEAP taxonomy category → accent color
+CAT_COLOR = {
+    "Hallucination": "#d93025",
+    "Tool Calling": "#1a73e8",
+    "Tool Quality": "#f29900",
+    "Tool Output Handling": "#9334e6",
+    "Instruction Following": "#12805c",
+}
+
+
+def _catcolor(cat: str) -> str:
+    return CAT_COLOR.get(cat, MUTED)
+
+
+def _freq_chart_svg(clusters: list[dict], w: int = 760, h: int = 220) -> str:
+    if not clusters:
+        return "<svg viewBox='0 0 760 220'></svg>"
+    pad_l, pad_r, pad_t, pad_b = 44, 16, 16, 54
+    plot_w, plot_h = w - pad_l - pad_r, h - pad_t - pad_b
+    fmax = max(c["frequency"] for c in clusters) or 1
+    n = len(clusters)
+    gap = 20
+    bw = (plot_w - gap * (n - 1)) / n
+    bars = ""
+    for i, c in enumerate(clusters):
+        x = pad_l + i * (bw + gap)
+        bh = plot_h * (c["frequency"] / fmax)
+        y = pad_t + plot_h - bh
+        col = _catcolor(c["category"])
+        bars += (
+            f"<rect x='{x:.1f}' y='{y:.1f}' width='{bw:.1f}' height='{bh:.1f}' rx='6' fill='{col}'/>"
+            f"<text x='{x + bw / 2:.1f}' y='{y - 6:.1f}' text-anchor='middle' font-size='13' "
+            f"font-weight='700' fill='{INK}'>{c['frequency']}</text>"
+            f"<text x='{x + bw / 2:.1f}' y='{pad_t + plot_h + 18:.1f}' text-anchor='middle' "
+            f"font-size='11' font-weight='700' fill='{col}'>{html.escape(c['cluster_id'])}</text>"
+            f"<text x='{x + bw / 2:.1f}' y='{pad_t + plot_h + 34:.1f}' text-anchor='middle' "
+            f"font-size='10' fill='{MUTED}'>{html.escape(c['category'][:18])}</text>"
+        )
+    return (
+        f"<svg width='100%' viewBox='0 0 {w} {h}' font-family='Roboto,Inter,sans-serif'>"
+        f"{bars}</svg>"
+    )
+
+
+def _kpi(lab: str, val: str, foot: str, accent: str = BLUE, win: bool = False) -> str:
+    top = OK if win else accent
+    vcol = f"color:{OK}" if win else ""
+    return (
+        f"<div class='kpi' style='border-top-color:{top}'>"
+        f"<div class='lab'>{html.escape(lab)}</div>"
+        f"<div class='val' style='{vcol}'>{html.escape(val)}</div>"
+        f"<div class='foot'>{html.escape(foot)}</div></div>"
+    )
+
+
+def _metric_rows(report: dict) -> str:
+    rows = ""
+    for m in metric_summary(report):
+        pr = m["pass_rate"]
+        col = OK if pr >= 0.7 else (AMBER if pr >= 0.4 else RED)
+        rows += (
+            f"<tr><td class='mono'>{html.escape(m['metric'])}</td>"
+            f"<td class='money'>{m['mean']:.3f}</td>"
+            f"<td class='money' style='color:{col};font-weight:700'>{pr:.0%}</td></tr>"
+        )
+    return rows
+
+
+def _cluster_cards(report: dict) -> str:
+    cards = ""
+    for c in report.get("failure_clusters", []):
+        col = _catcolor(c["category"])
+        rec = recommendation_for(report, c["cluster_id"]) or {}
+        exemplars = ", ".join(html.escape(t) for t in c.get("exemplar_trace_ids", [])[:4])
+        cards += f"""<div class='card' style='border-left:5px solid {col}'>
+      <div class='chead'>
+        <span class='cid' style='color:{col}'>{html.escape(c['cluster_id'])}</span>
+        <span class='ctitle'>{html.escape(c['title'])}</span>
+        <span class='freq' style='background:{col}1a;color:{col}'>{c['frequency']}×</span>
+      </div>
+      <div class='meta'>
+        <span class='chip' style='background:{col}14;color:{col}'>{html.escape(c['category'])}</span>
+        <span class='chip ghost'>loss: {html.escape(c.get('loss_pattern', ''))}</span>
+        <span class='chip ghost'>{html.escape(c.get('failure_mode', ''))}</span>
+      </div>
+      <div class='rc'><b>Root cause:</b> {html.escape(c.get('root_cause', ''))}</div>
+      <div class='ex'><b>Exemplars:</b> <span class='mono'>{exemplars}</span></div>
+      <div class='fix'><b>Fix ({html.escape(rec.get('action_type', 'N/A'))}):</b>
+        {html.escape(rec.get('title', ''))}</div>
+    </div>"""
+    return cards
+
+
+def build_flywheel_html(report: dict | None = None) -> str:
+    report = report or load_report()
+    total = report.get("total_traces_analyzed", 0)
+    degraded = report.get("degraded_traces_count", 0)
+    avg = report.get("average_composite_score", 0.0)
+    clusters = report.get("failure_clusters", [])
+    health = "HEALTHY" if degraded == 0 else "ACTION REQUIRED"
+    return f"""<!doctype html><html><head><meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1'>
+<link href='https://fonts.googleapis.com/css2?family=Google+Sans:wght@500;700&family=Roboto:wght@400;500;700&family=Roboto+Mono&display=swap' rel='stylesheet'>
+<style>
+*{{box-sizing:border-box}} html,body{{margin:0;background:#f8f9fa;color:{INK};
+font-family:'Roboto',-apple-system,Segoe UI,sans-serif;-webkit-font-smoothing:antialiased}}
+.wrap{{max-width:840px;margin:0 auto;padding:18px}}
+.hero{{background:linear-gradient(120deg,#1a73e8 0%,#1967d2 60%,#174ea6 100%);color:#fff;
+border-radius:16px;padding:18px 22px;box-shadow:0 12px 30px -14px rgba(26,115,232,.55)}}
+.hero .chip{{font-family:'Google Sans';font-weight:700;font-size:12px;background:rgba(255,255,255,.22);
+padding:4px 11px;border-radius:8px;letter-spacing:.04em}}
+.hero h1{{font-family:'Google Sans';font-weight:700;font-size:22px;margin:10px 0 3px}}
+.hero .sub{{font-size:13px;opacity:.95}}
+.kpis{{display:flex;gap:12px;margin:14px 0}}
+.kpi{{flex:1;background:#fff;border:1px solid #eceff5;border-top:3px solid {BLUE};border-radius:12px;
+padding:12px 14px;box-shadow:0 6px 18px -12px rgba(16,24,40,.25)}}
+.kpi .lab{{font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:{MUTED}}}
+.kpi .val{{font-family:'Google Sans';font-weight:700;font-size:26px;margin-top:5px;line-height:1}}
+.kpi .foot{{font-size:11px;color:{MUTED};margin-top:4px}}
+.card2{{background:#fff;border:1px solid #eceff5;border-radius:14px;padding:14px 16px;margin:14px 0;
+box-shadow:0 8px 24px -16px rgba(16,24,40,.3)}}
+.card2 h2{{font-family:'Google Sans';font-weight:700;font-size:14px;margin:0 0 10px;
+padding-left:9px;border-left:4px solid {BLUE}}}
+table{{width:100%;border-collapse:collapse;font-size:12.5px}}
+th{{text-align:left;color:{MUTED};font-weight:500;font-size:11px;text-transform:uppercase;
+letter-spacing:.03em;padding:6px 8px;border-bottom:2px solid #eceff5}}
+td{{padding:7px 8px;border-bottom:1px solid #f1f3f4}}
+td.money{{text-align:right;font-variant-numeric:tabular-nums}}
+.mono{{font-family:'Roboto Mono',monospace;font-size:11.5px;color:#3c4043}}
+.card{{background:#fff;border:1px solid #eceff5;border-radius:12px;padding:12px 14px;margin:10px 0;
+box-shadow:0 6px 18px -14px rgba(16,24,40,.3)}}
+.chead{{display:flex;align-items:center;gap:9px;margin-bottom:7px}}
+.cid{{font-family:'Google Sans';font-weight:700;font-size:14px}}
+.ctitle{{font-weight:700;font-size:14px;flex:1}}
+.freq{{font-weight:700;font-size:12px;padding:2px 9px;border-radius:10px}}
+.meta{{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:7px}}
+.chip{{font-size:11px;font-weight:600;padding:2px 9px;border-radius:10px}}
+.chip.ghost{{background:#f1f3f4;color:{MUTED}}}
+.rc,.ex,.fix{{font-size:12.5px;margin:4px 0;color:#3c4043}}
+.fix{{color:{OK}}}
+.foot-note{{font-size:11.5px;color:{MUTED};text-align:center;padding:8px 0 2px}}
+</style></head><body><div class='wrap'>
+  <div class='hero'>
+    <span class='chip'>GEAP QUALITY FLYWHEEL · {html.escape(health)}</span>
+    <h1>GEAP Failure Cluster Report</h1>
+    <div class='sub'>Automatic Loss Analysis of the geap-tour coordinator's OpenTelemetry traces
+    (taxonomy multi_turn_task_success_v1), scored by the Gemini LLM-as-a-judge.</div>
+  </div>
+  <div class='kpis'>
+    {_kpi("Traces analyzed", str(total), "cohort size")}
+    {_kpi("Degraded", str(degraded), f"of {total} traces", accent=RED)}
+    {_kpi("Avg composite", f"{avg:.3f}", "/ 1.000", accent=RED)}
+    {_kpi("Clusters", str(len(clusters)), "distinct failure modes", accent=BLUE)}
+  </div>
+  <div class='card2'>
+    <h2>Failure cluster frequency</h2>
+    {_freq_chart_svg(clusters)}
+  </div>
+  <div class='card2'>
+    <h2>Rubric metric summary</h2>
+    <table><thead><tr><th>Metric</th><th style='text-align:right'>Mean</th>
+    <th style='text-align:right'>Pass rate</th></tr></thead>
+    <tbody>{_metric_rows(report)}</tbody></table>
+  </div>
+  <div class='card2'>
+    <h2>Clusters &amp; recommended fixes</h2>
+    {_cluster_cards(report)}
+  </div>
+  <div class='foot-note'>Report {html.escape(str(report.get('report_id', '')))} ·
+  GEAP instance {html.escape(str(report.get('geap_instance_id', '')))}</div>
+</div></body></html>"""
+
+
+# --- A2UI screen (native Image PNG + WebFrame for offline capture) ---------
+_ASSETS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
+_APP_URL = os.getenv("APP_URL", "").rstrip("/")
+_PANEL_NAME = "flywheel_report.png"
+
+
+def _panel_version() -> str:
+    h = hashlib.md5()
+    try:
+        with open(os.path.join(_ASSETS_DIR, _PANEL_NAME), "rb") as f:
+            h.update(f.read())
+    except OSError:
+        pass
+    return h.hexdigest()[:10]
+
+
+def _panel_url() -> str:
+    return f"{_APP_URL}/panels/{_PANEL_NAME}?v={_panel_version()}"
+
+
+def build_flywheel_command(report: dict | None = None, height: int = 1400) -> List[dict]:
+    """A2UI v0.8 command list rendering the failure-cluster dashboard in the GE canvas.
+
+    Emits a native Image (the hosted branded PNG) + a Refresh Button, and appends the
+    WebFrameSrcdoc panel for the offline capture pipeline. GE's live canvas shows the Image
+    because it does not render inline WebFrameSrcdoc HTML.
+    """
+    report = report or load_report()
+    surface_id = "flywheel-report"
+    components = [
+        {
+            "id": "root-layout",
+            "component": {"Column": {"children": {"explicitList": ["hero-img", "refresh-btn", "panel"]}}},
+        },
+        {
+            "id": "hero-img",
+            "component": {
+                "Image": {
+                    "url": {"literalString": _panel_url()},
+                    "altText": {"literalString": "GEAP failure cluster report dashboard"},
+                    "fit": "contain",
+                }
+            },
+        },
+        {
+            "id": "refresh-btn",
+            "component": {"Button": {"child": "txt_refresh-btn", "primary": False, "action": {"name": "refresh"}}},
+        },
+        {
+            "id": "txt_refresh-btn",
+            "component": {"Text": {"text": {"literalString": "↻ Refresh failure-cluster report"}, "usageHint": "body"}},
+        },
+        {
+            "id": "panel",
+            "component": {"WebFrameSrcdoc": {"htmlContent": {"literalString": build_flywheel_html(report)}, "height": height}},
+        },
+    ]
+    return [
+        {"beginRendering": {"surfaceId": surface_id, "root": "root-layout"}},
+        {"surfaceUpdate": {"surfaceId": surface_id, "components": components}},
+    ]
