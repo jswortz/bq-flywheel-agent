@@ -44,3 +44,32 @@ def recommendation_for(report: dict, cluster_id: str) -> dict | None:
         if rec.get("cluster_id") == cluster_id:
             return rec
     return None
+
+
+def cluster_by_id(report: dict, cluster_id: str) -> dict | None:
+    for c in report.get("failure_clusters", []):
+        if c.get("cluster_id") == cluster_id:
+            return c
+    return None
+
+
+def trace_detail(report: dict, trace_id: str) -> dict:
+    """Per-trace drill-down: composite score + failing metric + tool error."""
+    detail = {"trace_id": trace_id, "composite": None, "failing": [], "tool": None, "error": None}
+    for r in report.get("evaluation_results", []):
+        if r.get("trace_id") != trace_id:
+            continue
+        detail["composite"] = r.get("composite_score")
+        for m in r.get("metric_scores", []):
+            if float(m.get("score", 1.0)) < _PASS_THRESHOLD:
+                detail["failing"].append(m["metric_name"])
+            if m.get("metric_name") == "geap_tour_tool_accuracy":
+                md = m.get("metadata") or {}
+                detail["tool"] = md.get("failed_tool")
+                detail["error"] = md.get("error_message") or m.get("failure_mode")
+        break
+    return detail
+
+
+def cluster_trace_details(report: dict, cluster: dict) -> list[dict]:
+    return [trace_detail(report, tid) for tid in cluster.get("exemplar_trace_ids", [])]

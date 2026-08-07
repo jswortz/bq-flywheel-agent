@@ -12,8 +12,8 @@ from a2a.server.tasks import TaskUpdater
 from a2a.types import DataPart, Part, TextPart
 from a2a.utils import new_task
 
-from app.report_data import load_report, recommendation_for
-from app.ui_builder import build_flywheel_command
+from app.report_data import cluster_by_id, load_report, recommendation_for
+from app.ui_builder import build_detail_command, build_overview_command
 
 A2UI_MIMETYPE = "application/json+a2ui"
 
@@ -23,6 +23,40 @@ def _parts(text: str, ui_messages: list) -> list:
     for msg in ui_messages:
         parts.append(Part(root=DataPart(data=msg, metadata={"mimeType": A2UI_MIMETYPE})))
     return parts
+
+
+def _incoming_action(context) -> dict | None:
+    """Extract the A2UI client action from the inbound message, if any.
+
+    When a user clicks a native A2UI Button, GE dispatches an A2uiClientActionMessage back to
+    this agent as a DataPart: ``{"action": {"name", "sourceComponentId", "context", ...}}`` where
+    ``context`` is the resolved key/value object. Returns that action dict, or None for a plain
+    text turn (initial "show the report").
+    """
+    msg = getattr(context, "message", None)
+    for part in (getattr(msg, "parts", None) or []):
+        root = getattr(part, "root", part)
+        data = getattr(root, "data", None)
+        if isinstance(data, dict):
+            act = data.get("action")
+            if isinstance(act, dict) and act.get("name"):
+                return act
+    return None
+
+
+def _ctx_value(action: dict, key: str) -> str | None:
+    """Read a context value from the client action (dict form, or list-of-{key,value})."""
+    ctx = action.get("context")
+    if isinstance(ctx, dict):
+        return ctx.get(key)
+    if isinstance(ctx, list):
+        for kv in ctx:
+            if isinstance(kv, dict) and kv.get("key") == key:
+                v = kv.get("value")
+                if isinstance(v, dict):
+                    return v.get("literalString") or v.get("path")
+                return v
+    return None
 
 
 def _summary(report: dict) -> str:
@@ -56,8 +90,21 @@ class FlywheelReportExecutor(AgentExecutor):
                 pass
 
         report = load_report()
-        commands = build_flywheel_command(report)
-        summary = _summary(report)
+        action = _incoming_action(context)
+        cluster_id = _ctx_value(action, "cluster_id") if action else None
+
+        if action and action.get("name") == "drilldown" and cluster_id:
+            commands = build_detail_command(report, cluster_id)
+            c = cluster_by_id(report, cluster_id) or {}
+            rec = recommendation_for(report, cluster_id) or {}
+            summary = (
+                f"{cluster_id} — {c.get('title', '')} ({c.get('frequency', 0)}× occurrences, "
+                f"{c.get('category', '')}). Root cause: {c.get('root_cause', '')} "
+                f"Recommended fix: {rec.get('title', '')} [{rec.get('action_type', '')}]."
+            )
+        else:
+            commands = build_overview_command(report)
+            summary = _summary(report)
 
         task = context.current_task
         if not task:

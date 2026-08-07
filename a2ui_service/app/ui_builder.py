@@ -218,44 +218,125 @@ def _panel_url() -> str:
     return f"{_APP_URL}/panels/{_PANEL_NAME}?v={_panel_version()}"
 
 
-def build_flywheel_command(report: dict | None = None, height: int = 1400) -> List[dict]:
-    """A2UI v0.8 command list rendering the failure-cluster dashboard in the GE canvas.
+SURFACE_ID = "flywheel-report"
 
-    Emits a native Image (the hosted branded PNG) + a Refresh Button, and appends the
-    WebFrameSrcdoc panel for the offline capture pipeline. GE's live canvas shows the Image
-    because it does not render inline WebFrameSrcdoc HTML.
+
+# --- native A2UI component helpers -----------------------------------------
+def _text(cid: str, s: str, hint: str = "body") -> dict:
+    return {"id": cid, "component": {"Text": {"text": {"literalString": s}, "usageHint": hint}}}
+
+
+def _image(cid: str, url: str, alt: str) -> dict:
+    return {
+        "id": cid,
+        "component": {"Image": {"url": {"literalString": url}, "altText": {"literalString": alt}, "fit": "contain"}},
+    }
+
+
+def _surface(components: list[dict], root_children: list[str]) -> List[dict]:
+    comps = [
+        {"id": "root-layout", "component": {"Column": {"children": {"explicitList": root_children}}}}
+    ] + components
+    return [
+        {"beginRendering": {"surfaceId": SURFACE_ID, "root": "root-layout"}},
+        {"surfaceUpdate": {"surfaceId": SURFACE_ID, "components": comps}},
+    ]
+
+
+def build_overview_command(report: dict | None = None) -> List[dict]:
+    """Overview surface: the hosted dashboard PNG + a native drill-down Button per cluster.
+
+    Clicking a cluster button dispatches action ``drilldown`` with ``cluster_id`` in the
+    context; the executor then renders that cluster's detail surface.
     """
     report = report or load_report()
-    surface_id = "flywheel-report"
+    comps: list[dict] = [
+        _image("hero-img", _panel_url(), "GEAP failure cluster report dashboard"),
+        _text("hdr", "🔎 Drill into a failure cluster:", "body"),
+    ]
+    root = ["hero-img", "hdr"]
+    for c in report.get("failure_clusters", []):
+        cid = c["cluster_id"]
+        btn_id, lbl_id = f"btn-{cid}", f"lbl-{cid}"
+        label = f"{cid} · {c['title']} — {c['category']} ({c['frequency']}×)  ▸"
+        comps.append(
+            {
+                "id": btn_id,
+                "component": {
+                    "Button": {
+                        "child": lbl_id,
+                        "primary": False,
+                        "action": {"name": "drilldown", "context": [{"key": "cluster_id", "value": {"literalString": cid}}]},
+                    }
+                },
+            }
+        )
+        comps.append(_text(lbl_id, label, "body"))
+        root.append(btn_id)
+    # refresh
+    comps.append(
+        {"id": "refresh-btn", "component": {"Button": {"child": "lbl-refresh", "primary": False, "action": {"name": "refresh"}}}}
+    )
+    comps.append(_text("lbl-refresh", "↻ Refresh report", "body"))
+    root.append("refresh-btn")
+    return _surface(comps, root)
+
+
+def build_detail_command(report: dict, cluster_id: str) -> List[dict]:
+    """Detail surface for one cluster: metadata, per-exemplar-trace breakdown, fix, and Back."""
+    from app.report_data import cluster_by_id, cluster_trace_details, recommendation_for
+
+    c = cluster_by_id(report, cluster_id)
+    if not c:
+        return build_overview_command(report)
+    rec = recommendation_for(report, cluster_id) or {}
+    comps: list[dict] = []
+    root: list[str] = []
+
+    def add(cid: str, text: str, hint: str = "body") -> None:
+        comps.append(_text(cid, text, hint))
+        root.append(cid)
+
+    add("d-title", f"{c['cluster_id']}: {c['title']}", "heading")
+    add("d-cat", f"Category: {c['category']}  ·  Loss pattern: {c.get('loss_pattern', '')}  ·  {c['frequency']}× occurrences")
+    add("d-mode", f"Failure mode: {c.get('failure_mode', '')}")
+    add("d-rc", f"Root cause: {c.get('root_cause', '')}")
+    add("d-tr-hdr", "Exemplar traces (drill-down):")
+    for i, t in enumerate(cluster_trace_details(report, c)):
+        comp = f"{t['composite']:.3f}" if t.get("composite") is not None else "n/a"
+        parts = [f"• {t['trace_id']}  — composite {comp}"]
+        if t.get("tool"):
+            parts.append(f"tool '{t['tool']}'")
+        if t.get("error"):
+            parts.append(f"→ {t['error']}")
+        if t.get("failing"):
+            parts.append(f"[failing: {', '.join(t['failing'])}]")
+        add(f"d-tr-{i}", "  ".join(parts))
+    add("d-fix-hdr", f"Recommended fix — {rec.get('action_type', 'N/A')}:")
+    add("d-fix", rec.get("title", ""))
+    add("d-fix-desc", rec.get("description", ""))
+    # Back button
+    comps.append(
+        {"id": "back-btn", "component": {"Button": {"child": "lbl-back", "primary": True, "action": {"name": "overview"}}}}
+    )
+    comps.append(_text("lbl-back", "← Back to all clusters", "body"))
+    root.append("back-btn")
+    return _surface(comps, root)
+
+
+# Back-compat: the plain (non-interactive) PNG + WebFrame command, kept for offline capture.
+def build_flywheel_command(report: dict | None = None, height: int = 1400) -> List[dict]:
+    """Static A2UI command list (hosted PNG + WebFrameSrcdoc), no drill-down."""
+    report = report or load_report()
     components = [
-        {
-            "id": "root-layout",
-            "component": {"Column": {"children": {"explicitList": ["hero-img", "refresh-btn", "panel"]}}},
-        },
-        {
-            "id": "hero-img",
-            "component": {
-                "Image": {
-                    "url": {"literalString": _panel_url()},
-                    "altText": {"literalString": "GEAP failure cluster report dashboard"},
-                    "fit": "contain",
-                }
-            },
-        },
-        {
-            "id": "refresh-btn",
-            "component": {"Button": {"child": "txt_refresh-btn", "primary": False, "action": {"name": "refresh"}}},
-        },
-        {
-            "id": "txt_refresh-btn",
-            "component": {"Text": {"text": {"literalString": "↻ Refresh failure-cluster report"}, "usageHint": "body"}},
-        },
+        {"id": "root-layout", "component": {"Column": {"children": {"explicitList": ["hero-img", "panel"]}}}},
+        _image("hero-img", _panel_url(), "GEAP failure cluster report dashboard"),
         {
             "id": "panel",
             "component": {"WebFrameSrcdoc": {"htmlContent": {"literalString": build_flywheel_html(report)}, "height": height}},
         },
     ]
     return [
-        {"beginRendering": {"surfaceId": surface_id, "root": "root-layout"}},
-        {"surfaceUpdate": {"surfaceId": surface_id, "components": components}},
+        {"beginRendering": {"surfaceId": SURFACE_ID, "root": "root-layout"}},
+        {"surfaceUpdate": {"surfaceId": SURFACE_ID, "components": components}},
     ]
