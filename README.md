@@ -47,9 +47,88 @@ flowchart LR
 
 ---
 
-## Agent Architecture — Structure, Tools & Functionality
+## The Gemini Enterprise Agent — Detailed Architecture
 
-The agent is a deterministic **5-stage pipeline** orchestrated by the CLI (`bq-flywheel run`) or a GEAP Agent Runtime trigger (nightly cron, Pub/Sub, or on-demand). Each stage is a self-contained component exported from `bq_flywheel_agent`.
+The agent that users actually invoke **inside Gemini Enterprise** is the **BQ Flywheel Report (A2UI)** agent
+(GE agent id `13008722832208565120`, published from [`a2ui_service/`](./a2ui_service/README.md)). It is a
+**deterministic A2A + A2UI service on Cloud Run** — GE renders A2UI only over the A2A path, so the agent
+is served over HTTP rather than on Vertex Agent Runtime. The upstream 5-stage flywheel pipeline (documented
+below) produces the report snapshot this agent renders.
+
+![BQ Flywheel Report (A2UI) — Gemini Enterprise agent architecture](./docs/ge-agent-architecture.svg)
+
+### Functional summary
+
+Given a user turn in the GE canvas ("show the report", "what are the top failure modes?"), the agent renders
+the GEAP failure-cluster report as an **interactive A2UI dashboard**: a hosted PNG overview (cohort KPIs +
+cluster-frequency chart + rubric metrics), a native drill-down **Button per cluster**, and a per-cluster detail
+surface (root cause, exemplar traces, recommended optimization patch). It performs **no LLM inference at request
+time** — all reasoning (LLM-as-a-judge scoring, clustering) happens upstream in the pipeline; the GE agent is a
+fast, deterministic renderer over the packaged report snapshot.
+
+### Sub-agents & collaborating agents
+
+The GE agent is a **single deterministic executor — it has no LLM sub-agents**. Its "sub-components" are the
+executor, the two screen builders, and the pure data layer (see table below). It does, however, sit inside a
+multi-agent closed loop:
+
+| Agent | Where | Role in the loop |
+| :--- | :--- | :--- |
+| **BQ Flywheel Report (A2UI)** | Cloud Run · GE `13008722832208565120` | *This agent* — renders the failure-cluster report as an A2UI canvas. |
+| **geap-tour coordinator** | Vertex Agent Runtime `reasoningEngines/5895016748914049024` | Live ADK coordinator whose OTel traces are analyzed; the flywheel's optimization target. |
+| **coordinator_agent_v2** (shadow) | GE `3653814507242605162` | Flywheel-improved instruction variant (A/B-verified: original fabricates a booking, v2 does not). |
+| **BQ Flywheel pipeline** | CLI / cron (offline) | Ingests → evaluates → clusters → reports; regenerates the snapshot the GE agent serves. |
+
+### Components & tools (GE agent)
+
+| Component | Module | Key symbols | Functionality |
+| :--- | :--- | :--- | :--- |
+| **A2A HTTP server** | `a2ui_service/app/fast_api_app.py` | `_build_agent_card()`, `A2AFastAPIApplication`, `/panels`, `/dashboard`, `/healthz` | FastAPI app hosting the agent card (a2ui v0.8 extension, skill `show_failure_clusters`), the JSONRPC `message/send` endpoint, and static PNG/dashboard routes. |
+| **Executor** | `a2ui_service/app/agent_executor.py` | `FlywheelReportExecutor.execute()`, `_incoming_action()`, `_ctx_value()`, `_summary()` | Deterministic `AgentExecutor`: echoes requested A2A extensions, extracts the client action, routes to the right builder, and emits the `response` artifact. |
+| **Overview builder** | `a2ui_service/app/ui_builder.py` | `build_overview_command()` | Hosted dashboard PNG + `/dashboard` link + one drill-down `Button` per cluster + refresh. |
+| **Detail builder** | `a2ui_service/app/ui_builder.py` | `build_detail_command()` | Per-cluster Vega-Lite PNG, metadata, exemplar-trace breakdown, recommended fix, and a Back button. |
+| **Data query tools** | `a2ui_service/app/report_data.py` | `load_report()`, `metric_summary()`, `cluster_by_id()`, `recommendation_for()`, `trace_detail()`, `cluster_trace_details()` | Pure/stdlib accessors over the snapshot (pass threshold `0.70`); render identically headless and in GE. |
+| **Charts & assets** | `a2ui_service/app/charts.py`, `assets/`, `scripts/render_panel.py` | Vega-Lite specs, `flywheel_report.png`, `cluster_FC-0x.png`, `dashboard.html` | Branded chart/panel rendering (Playwright → PNG); GE shows PNGs via the native `Image` component (it does not render inline HTML live). |
+| **Report snapshot** | `a2ui_service/app/flywheel_report_snapshot.json` | — | Packaged latest-run report (clusters, evaluation results, recommendations) produced by the upstream pipeline. |
+
+### Routing logic
+
+The executor is stateless per turn; routing is driven entirely by the inbound A2UI client action:
+
+1. **Echo extensions** — `add_activated_extension()` for every requested extension, or GE silently drops the
+   `application/json+a2ui` DataParts (blank canvas).
+2. **Extract action** — `_incoming_action()` scans inbound DataParts for `{action: {name, context}}` dispatched
+   when a user clicks a native `Button`; `_ctx_value()` pulls `cluster_id` from the action context.
+3. **Route**
+   - `action.name == "drilldown"` **and** `cluster_id` present → **`build_detail_command(report, cluster_id)`**
+     (per-cluster detail surface).
+   - otherwise — initial text turn, or `action.name` in `{"overview", "refresh"}` → **`build_overview_command(report)`**.
+4. **Emit** — `TaskUpdater.add_artifact(..., name="response")` carries a `TextPart` summary plus the A2UI command
+   list; the reply echoes `X-A2A-Extensions` so GE renders the canvas.
+
+```mermaid
+flowchart LR
+    In["message/send · A2uiClientAction"] --> Ext["echo requested extensions"]
+    Ext --> Act["_incoming_action()<br/>_ctx_value → cluster_id"]
+    Act --> D{"name=='drilldown'<br/>&amp; cluster_id?"}
+    D -->|yes| Det["build_detail_command<br/>(per-cluster surface)"]
+    D -->|no · text / overview / refresh| Ovr["build_overview_command<br/>(dashboard + cluster buttons)"]
+    Det --> Art["artifact 'response'<br/>A2UI DataParts + hosted PNG"]
+    Ovr --> Art
+
+    classDef n fill:#e8f0fe,stroke:#1a73e8,color:#202124;
+    classDef d fill:#fce8e6,stroke:#d93025,color:#202124;
+    classDef o fill:#e6f4ea,stroke:#137333,color:#202124;
+    class In,Ext,Act n;
+    class D d;
+    class Det,Ovr,Art o;
+```
+
+---
+
+## Upstream Pipeline — Structure, Tools & Functionality
+
+The report the GE agent renders is produced by a deterministic **5-stage pipeline** orchestrated by the CLI (`bq-flywheel run`) or a GEAP Agent Runtime trigger (nightly cron, Pub/Sub, or on-demand). Each stage is a self-contained component exported from `bq_flywheel_agent`.
 
 ```mermaid
 flowchart TD
@@ -160,6 +239,7 @@ flowchart TD
 
 ## Key Artifacts
 
+* [docs/ge-agent-architecture.svg](./docs/ge-agent-architecture.svg) — Detailed architecture diagram of the Gemini Enterprise A2UI agent.
 * [PRODUCT_DESIGN_DOC.md](./PRODUCT_DESIGN_DOC.md) — Complete Product Design Document & Architecture Specification.
 * [a2ui_service/README.md](./a2ui_service/README.md) — A2A + A2UI Cloud Run service that renders the report inside Gemini Enterprise.
 * [flywheel_evaluation_report.md](./flywheel_evaluation_report.md) — Latest generated evaluation & optimization report.
@@ -209,6 +289,7 @@ This project strictly adheres to the following environment and linting tools:
 bq-flywheel-agent/
 ├── PRODUCT_DESIGN_DOC.md          # Approved Product Design Document
 ├── README.md                      # Project overview + architecture diagrams
+├── docs/                          # Architecture diagrams (GE agent SVG)
 ├── pyproject.toml                 # Build & dependency config (uv & ruff)
 ├── src/
 │   └── bq_flywheel_agent/         # Core evaluation pipeline package
