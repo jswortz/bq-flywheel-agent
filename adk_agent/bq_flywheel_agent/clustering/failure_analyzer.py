@@ -1,11 +1,15 @@
 """GEAP Failure Cluster Analyzer for categorizing degraded trace trajectories.
 
-Implements the GEAP "Automatic Loss Analysis" model: each degraded trajectory is
-classified into a predefined loss pattern under a taxonomy category by inspecting its
-real tool errors and execution signature, then grouped into a semantic cluster. This is
-deterministic (repeatable, variance = 0) — the right realization of the PRD's semantic
-clustering intent at this data scale, and a working implementation of a feature the
-platform documents but does not ship (`client.evals.generate_loss_clusters`).
+Implements the GEAP "Automatic Loss Analysis" capability: each degraded trajectory is
+classified into a predefined loss pattern under a GEAP taxonomy category by inspecting its
+real tool errors and execution signature, then grouped into a semantic cluster. This
+deterministic path (repeatable, variance = 0) is the flywheel's default at this data scale.
+
+Google also ships the managed API `client.evals.generate_loss_clusters`
+(`vertexai._genai.evals`, `google-cloud-aiplatform`) — experimental and `global`-region only —
+which returns a service-generated loss taxonomy from a `multi_turn_task_success_v1` autorater
+pass over multi-turn AgentData. The deterministic path is the default here for reproducibility
+and offline runs; the managed API is available as an opt-in (see `evaluator/loss_analysis.py`).
 """
 
 import logging

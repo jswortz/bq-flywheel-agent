@@ -13,6 +13,11 @@ dependencies = [
     "ruff>=0.4.0",
 ]
 
+[project.optional-dependencies]
+# Managed GEAP Automatic Loss Analysis (client.evals.generate_loss_clusters). Heavy + optional;
+# only needed for `bq-flywheel run --use-vertex-loss-analysis`. Imported lazily.
+vertex = ["google-cloud-aiplatform[evaluation]>=1.156.0"]
+
 [project.scripts]
 bq-flywheel = "bq_flywheel_agent.cli:main"
 

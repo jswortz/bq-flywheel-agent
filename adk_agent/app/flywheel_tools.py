@@ -71,7 +71,10 @@ def _summarize(report: dict) -> dict:
 
 def _load_snapshot() -> dict:
     data = json.loads(_SNAPSHOT.read_text())
-    data["_source"] = "flywheel report over 13 real geap_telemetry.otel_spans_v1 traces"
+    # Respect a source tag baked into the snapshot (e.g. managed Vertex loss analysis); else default.
+    data["_source"] = data.get("_source") or (
+        "flywheel report over 13 real geap_telemetry.otel_spans_v1 traces"
+    )
     return data
 
 

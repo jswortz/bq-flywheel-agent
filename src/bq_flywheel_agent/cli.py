@@ -66,6 +66,23 @@ def main() -> None:
         action="store_true",
         help="Disable the Gemini LLM-as-a-judge; use deterministic heuristic scoring only",
     )
+    run_parser.add_argument(
+        "--use-vertex-loss-analysis",
+        action="store_true",
+        help=(
+            "Cluster failures with the managed Vertex API client.evals.generate_loss_clusters "
+            "(experimental, global region, billable) instead of the deterministic clusterer. "
+            "Falls back to the deterministic path if the API/dependency is unavailable."
+        ),
+    )
+    run_parser.add_argument(
+        "--no-loss-cache",
+        action="store_true",
+        help=(
+            "Force a fresh Vertex loss-analysis run, ignoring the on-disk cache "
+            "(.flywheel_cache/); by default results are cached by cohort content."
+        ),
+    )
 
     args = parser.parse_args()
 
@@ -118,8 +135,31 @@ def main() -> None:
     degraded_count = sum(1 for r in eval_results if r.is_degraded)
     logger.info(f"Evaluated {len(eval_results)} trajectories ({degraded_count} degraded).")
 
-    # Analyze failure clusters
-    clusters = cluster_analyzer.analyze_failures(eval_results, trajectories)
+    # Analyze failure clusters. Default = deterministic clusterer. With --use-vertex-loss-analysis,
+    # use the managed GEAP API (client.evals.generate_loss_clusters), falling back to deterministic
+    # if the API/dependency is unavailable or returns nothing.
+    clusters = []
+    if args.use_vertex_loss_analysis and not args.mock:
+        from bq_flywheel_agent.evaluator.loss_analysis import (
+            build_loss_analysis_client,
+            generate_failure_clusters,
+        )
+
+        loss_client = build_loss_analysis_client(settings)
+        if loss_client is not None:
+            clusters = generate_failure_clusters(
+                loss_client,
+                eval_results,
+                trajectories,
+                settings,
+                use_cache=not args.no_loss_cache,
+            )
+            if clusters:
+                logger.info("Used managed Vertex generate_loss_clusters API.")
+            else:
+                logger.warning("Vertex loss analysis returned no clusters; using deterministic.")
+    if not clusters:
+        clusters = cluster_analyzer.analyze_failures(eval_results, trajectories)
     logger.info(f"Categorized into {len(clusters)} GEAP Failure Clusters.")
 
     # Build & export report

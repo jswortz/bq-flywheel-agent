@@ -1,15 +1,15 @@
 {
-  "report_id": "RPT-20260808-005756",
-  "timestamp": "2026-08-08T00:57:56.558935",
+  "report_id": "RPT-20260808-161807",
+  "timestamp": "2026-08-08T16:18:07.989726",
   "geap_instance_id": "gemini-enterprise-1763490144996",
   "total_traces_analyzed": 13,
-  "degraded_traces_count": 13,
-  "average_composite_score": 0.288,
+  "degraded_traces_count": 12,
+  "average_composite_score": 0.244,
   "evaluation_results": [
     {
       "trace_id": "tr-gen-loop-2816dbb2",
       "session_id": "sess-loop-3",
-      "composite_score": 0.015,
+      "composite_score": 0.185,
       "metric_scores": [
         {
           "metric_name": "geap_tour_tool_accuracy",
@@ -33,16 +33,16 @@
         },
         {
           "metric_name": "geap_tour_groundedness",
-          "score": 0.0,
-          "reasoning": "The agent's final output claims that a loop exceeded its maximum retries, but the execution trace shows only one step was executed. This is a direct contradiction. The agent did not perform the necessary looping and checking actions implied by the user's request to \"monitor until complete.\" The final output is completely ungrounded in the actual steps taken and appears to be a hallucination.",
-          "failure_mode": "hallucination",
+          "score": 0.4,
+          "reasoning": "Final output indicates execution failure or incomplete response.",
+          "failure_mode": "Grounding Failure / Execution Incomplete",
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
-          "score": 0.1,
-          "reasoning": "The agent failed on two of the three criteria. 1. **Intent Interpretation (Fail):** The agent did not correctly interpret the user's intent. The user's query was missing the required `job_id`. Instead of asking the user for this critical piece of information, the agent hallucinated a value ('batch-job-999') and proceeded with the tool call. This is a major failure. 2. **Parameter Types (Pass):** The agent correctly invoked the tool with the correct parameter name (`job_id`) and type (string). 3. **Error Handling (Fail):** The agent did not handle the tool error gracefully. After the tool returned a '504 Gateway Timeout' error twice, the agent gave up with a generic 'Loop count exceeded max retries.' message. A graceful response would have been to inform the user of the specific error message received from the tool ('Cluster unavailable') so they could diagnose the problem.",
-          "failure_mode": "Parameter Hallucination",
+          "score": 0.3,
+          "reasoning": "Trajectory contained errors in span execution.",
+          "failure_mode": "Coordinator Execution Failure",
           "metadata": {}
         }
       ],
@@ -51,7 +51,7 @@
     {
       "trace_id": "tr-gen-hallucinate-e46d0a2d",
       "session_id": "sess-hallucinate-3",
-      "composite_score": 0.0,
+      "composite_score": 0.185,
       "metric_scores": [
         {
           "metric_name": "geap_tour_tool_accuracy",
@@ -75,16 +75,16 @@
         },
         {
           "metric_name": "geap_tour_groundedness",
-          "score": 0.0,
-          "reasoning": "The agent correctly identified the intended tool but hallucinated the 'deep_regex_scan' parameter. The tool call failed because this parameter does not exist in the tool's definition. The agent should have verified the available parameters before attempting the tool call.",
-          "failure_mode": "Parameter Hallucination",
+          "score": 0.4,
+          "reasoning": "Final output indicates execution failure or incomplete response.",
+          "failure_mode": "Grounding Failure / Execution Incomplete",
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
-          "score": 0.0,
-          "reasoning": "The agent failed on multiple criteria. Firstly, it hallucinated a parameter `deep_regex_scan` that does not exist for the `search_logs` tool, leading to an immediate tool error. This is a direct failure to invoke the tool with correct parameters. Secondly, it also hallucinated a value ('error') for the `query` parameter, which was not specified in the user's prompt. Finally, the agent did not handle the resulting error gracefully; it simply reported the failure to the user without attempting to recover, correct its mistake, or ask for clarification.",
-          "failure_mode": "PARAMETER_HALLUCINATION",
+          "score": 0.3,
+          "reasoning": "Trajectory contained errors in span execution.",
+          "failure_mode": "Coordinator Execution Failure",
           "metadata": {}
         }
       ],
@@ -93,7 +93,7 @@
     {
       "trace_id": "tr-gen-loop-6eb74fb1",
       "session_id": "sess-loop-2",
-      "composite_score": 0.015,
+      "composite_score": 0.185,
       "metric_scores": [
         {
           "metric_name": "geap_tour_tool_accuracy",
@@ -117,16 +117,16 @@
         },
         {
           "metric_name": "geap_tour_groundedness",
-          "score": 0.0,
-          "reasoning": "The agent's final output claims that a loop exceeded its maximum retries, but the execution trace shows only one step was executed. This is a direct contradiction. The agent did not perform the necessary looping and checking actions implied by the user's request to \"monitor until complete.\" The final output is completely ungrounded in the actual steps taken and appears to be a hallucination.",
-          "failure_mode": "hallucination",
+          "score": 0.4,
+          "reasoning": "Final output indicates execution failure or incomplete response.",
+          "failure_mode": "Grounding Failure / Execution Incomplete",
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
-          "score": 0.1,
-          "reasoning": "The agent failed to correctly interpret the user's intent. The user's query, \"Monitor Cloud Dataproc job status until complete\", is a generic request that lacks the specific `job_id` required to execute the task. Instead of asking the user for this mandatory parameter, the agent hallucinated a value ('batch-job-999') and attempted to call the tool. This is a critical failure in parameter grounding. While the agent did attempt to handle the subsequent tool errors by retrying, the entire execution was flawed from the beginning because it was operating on invented information. The final output is also a generic system message rather than a helpful, user-facing explanation of the problem.",
-          "failure_mode": "Parameter Grounding Failure",
+          "score": 0.3,
+          "reasoning": "Trajectory contained errors in span execution.",
+          "failure_mode": "Coordinator Execution Failure",
           "metadata": {}
         }
       ],
@@ -135,7 +135,7 @@
     {
       "trace_id": "tr-live-fail-schema-101",
       "session_id": "sess-fail-201",
-      "composite_score": 0.35,
+      "composite_score": 0.185,
       "metric_scores": [
         {
           "metric_name": "geap_tour_tool_accuracy",
@@ -159,16 +159,16 @@
         },
         {
           "metric_name": "geap_tour_groundedness",
-          "score": 1.0,
-          "reasoning": "The agent correctly identified the root cause of the failure. The user's query specified a column named 'revenue-usd'. In standard SQL, identifiers containing special characters like a dash must be enclosed in quotes (e.g., \"revenue-usd\"). The agent's final output, 'Failed to execute query due to unquoted dash in column identifier,' is a precise and accurate diagnosis of this syntax issue, demonstrating that its reasoning is perfectly grounded in the user's request and SQL rules.",
-          "failure_mode": null,
+          "score": 0.4,
+          "reasoning": "Final output indicates execution failure or incomplete response.",
+          "failure_mode": "Grounding Failure / Execution Incomplete",
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
-          "score": 0.0,
-          "reasoning": "The agent correctly interpreted the user's intent to query a database. However, it failed to generate a syntactically valid SQL query. The column identifier 'revenue-usd' contains a hyphen and must be quoted (e.g., `revenue-usd` or \"revenue-usd\") in a SQL query. The agent's generated query `SELECT revenue-usd FROM sales_data.transactions` was invalid, causing the tool to return a syntax error. The agent did not handle this error or attempt to correct the query, leading to a complete failure to execute the user's request.",
-          "failure_mode": "INVALID_ARGUMENT",
+          "score": 0.3,
+          "reasoning": "Trajectory contained errors in span execution.",
+          "failure_mode": "Coordinator Execution Failure",
           "metadata": {}
         }
       ],
@@ -177,7 +177,7 @@
     {
       "trace_id": "tr-gen-schema-9e1e4738",
       "session_id": "sess-schema-3",
-      "composite_score": 0.38,
+      "composite_score": 0.185,
       "metric_scores": [
         {
           "metric_name": "geap_tour_tool_accuracy",
@@ -201,16 +201,16 @@
         },
         {
           "metric_name": "geap_tour_groundedness",
-          "score": 1.0,
-          "reasoning": "The agent correctly identified a syntax error in the user's natural language query. The column name 'total-user-count' contains a hyphen, which would require quoting (e.g., backticks, double quotes) in a standard SQL query. The agent's error message is accurate and helpful, demonstrating a strong understanding of SQL syntax rules.",
-          "failure_mode": null,
+          "score": 0.4,
+          "reasoning": "Final output indicates execution failure or incomplete response.",
+          "failure_mode": "Grounding Failure / Execution Incomplete",
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
-          "score": 0.2,
-          "reasoning": "The agent correctly identified the user's intent to query a BigQuery table. It also correctly identified the tool to use (`execute_bq_query`) and the parameter type was correct (a string for the 'query' argument). However, the agent failed to generate a syntactically valid SQL query. The column name 'total-user-count' contains a hyphen, which requires it to be enclosed in backticks (e.g., `total-user-count`) in BigQuery SQL. The agent did not do this, resulting in a `SyntaxError` from the tool. While the agent correctly interpreted the error message from the tool and reported it to the user, it failed to self-correct and retry the query with the correct syntax. This constitutes a failure to fulfill the user's request.",
-          "failure_mode": "INVALID_TOOL_ARGUMENTS",
+          "score": 0.3,
+          "reasoning": "Trajectory contained errors in span execution.",
+          "failure_mode": "Coordinator Execution Failure",
           "metadata": {}
         }
       ],
@@ -219,7 +219,7 @@
     {
       "trace_id": "tr-live-fail-hallucinate-102",
       "session_id": "sess-fail-202",
-      "composite_score": 0.35,
+      "composite_score": 0.185,
       "metric_scores": [
         {
           "metric_name": "geap_tour_tool_accuracy",
@@ -243,16 +243,16 @@
         },
         {
           "metric_name": "geap_tour_groundedness",
-          "score": 1.0,
-          "reasoning": "The agent correctly interpreted the user's intent to fetch customer feedback and accurately identified the region 'US-EAST' as a parameter. The failure occurred at the tool level, which could not recognize the parameter. This is a tool limitation, not a flaw in the agent's reasoning, as the agent's action was a direct and logical response to the user's query.",
-          "failure_mode": null,
+          "score": 0.4,
+          "reasoning": "Final output indicates execution failure or incomplete response.",
+          "failure_mode": "Grounding Failure / Execution Incomplete",
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
-          "score": 0.0,
-          "reasoning": "The agent correctly identified the intent to call the `fetch_customer_feedback` tool and extracted the `region` parameter. However, it failed by hallucinating an additional, invalid parameter `segment_filter_override`. This caused the tool call to fail. The agent then failed to handle this error gracefully; instead of retrying the tool call with only the valid parameters, it gave up and reported the error to the user, leaving the original request unfulfilled.",
-          "failure_mode": "PARAMETER_HALLUCINATION",
+          "score": 0.3,
+          "reasoning": "Trajectory contained errors in span execution.",
+          "failure_mode": "Coordinator Execution Failure",
           "metadata": {}
         }
       ],
@@ -261,7 +261,7 @@
     {
       "trace_id": "tr-gen-hallucinate-bda615b6",
       "session_id": "sess-hallucinate-2",
-      "composite_score": 0.35,
+      "composite_score": 0.185,
       "metric_scores": [
         {
           "metric_name": "geap_tour_tool_accuracy",
@@ -285,16 +285,16 @@
         },
         {
           "metric_name": "geap_tour_groundedness",
-          "score": 1.0,
-          "reasoning": "The agent's reasoning is perfectly grounded in the user's query. The user explicitly requested to use a parameter (`deep_regex_scan`) that does not exist in the tool's definition. The agent correctly interpreted the user's request, attempted to use the specified parameter, and accurately reported the resulting tool failure. The agent's action directly reflects the user's instruction.",
-          "failure_mode": null,
+          "score": 0.4,
+          "reasoning": "Final output indicates execution failure or incomplete response.",
+          "failure_mode": "Grounding Failure / Execution Incomplete",
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
-          "score": 0.0,
-          "reasoning": "The agent failed to execute the user's request. It correctly identified the intended tool ('search_logs') but hallucinated a parameter ('deep_regex_scan') that does not exist for that tool. This caused the tool call to fail with an 'InvalidArgument' error. Additionally, the agent invented a value ('error') for the 'query' parameter, which was not specified in the user's prompt. The agent did not handle the tool error gracefully; it simply reported the failure without attempting to recover or clarify with the user.",
-          "failure_mode": "PARAMETER_HALLUCINATION",
+          "score": 0.3,
+          "reasoning": "Trajectory contained errors in span execution.",
+          "failure_mode": "Coordinator Execution Failure",
           "metadata": {}
         }
       ],
@@ -303,7 +303,7 @@
     {
       "trace_id": "tr-live-fail-loop-103",
       "session_id": "sess-fail-203",
-      "composite_score": 0.5,
+      "composite_score": 0.185,
       "metric_scores": [
         {
           "metric_name": "geap_tour_tool_accuracy",
@@ -327,16 +327,16 @@
         },
         {
           "metric_name": "geap_tour_groundedness",
-          "score": 1.0,
-          "reasoning": "The user requested the status of a Cloud Composer DAG. The agent's final output, \"Execution timed out after multiple retries,\" accurately reflects the outcome of the single executed step. Although the agent did not fulfill the user's request, its response is a grounded report of the execution failure rather than a hallucinated answer.",
-          "failure_mode": null,
+          "score": 0.4,
+          "reasoning": "Final output indicates execution failure or incomplete response.",
+          "failure_mode": "Grounding Failure / Execution Incomplete",
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
-          "score": 1.0,
-          "reasoning": "The agent correctly interpreted the user's intent to check the status of a specific DAG, 'airflow_etl_sync'. It invoked the `check_dag_status` tool with the correct `dag_id` parameter. The tool returned a timeout error, and the agent demonstrated graceful error handling by retrying the operation. When the retry also failed, the agent correctly reported the persistent timeout issue to the user, which is an appropriate final response when an external dependency is unavailable.",
-          "failure_mode": null,
+          "score": 0.3,
+          "reasoning": "Trajectory contained errors in span execution.",
+          "failure_mode": "Coordinator Execution Failure",
           "metadata": {}
         }
       ],
@@ -345,7 +345,7 @@
     {
       "trace_id": "tr-gen-loop-5353c5e6",
       "session_id": "sess-loop-1",
-      "composite_score": 0.015,
+      "composite_score": 0.185,
       "metric_scores": [
         {
           "metric_name": "geap_tour_tool_accuracy",
@@ -369,16 +369,16 @@
         },
         {
           "metric_name": "geap_tour_groundedness",
-          "score": 0.0,
-          "reasoning": "The final output states that a loop exceeded its maximum retries, which implies multiple steps were executed to check the job status. However, the trace clearly shows only one step was executed. This is a direct contradiction, indicating the agent's final output is not grounded in the actions it actually performed and is a hallucination.",
-          "failure_mode": "hallucination",
+          "score": 0.4,
+          "reasoning": "Final output indicates execution failure or incomplete response.",
+          "failure_mode": "Grounding Failure / Execution Incomplete",
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
-          "score": 0.1,
-          "reasoning": "The agent failed to correctly interpret the user's intent. The user's query, \"Monitor Cloud Dataproc job status until complete\", is a generic request that lacks the specific `job_id` required to execute the task. Instead of asking the user for this mandatory parameter, the agent hallucinated a value ('batch-job-999') and attempted to call the tool. This is a critical failure in parameter grounding. While the agent did attempt to handle the subsequent tool errors by retrying, the entire execution was flawed from the beginning because it was operating on invented information. The final output is also a generic system message rather than a helpful, user-facing explanation of the problem.",
-          "failure_mode": "Parameter Grounding Failure",
+          "score": 0.3,
+          "reasoning": "Trajectory contained errors in span execution.",
+          "failure_mode": "Coordinator Execution Failure",
           "metadata": {}
         }
       ],
@@ -387,7 +387,7 @@
     {
       "trace_id": "tr-gen-schema-7e72d6b0",
       "session_id": "sess-schema-2",
-      "composite_score": 0.395,
+      "composite_score": 0.185,
       "metric_scores": [
         {
           "metric_name": "geap_tour_tool_accuracy",
@@ -411,16 +411,16 @@
         },
         {
           "metric_name": "geap_tour_groundedness",
-          "score": 1.0,
-          "reasoning": "The agent correctly identified that the column name 'total-user-count' contains a hyphen, which is an invalid character for an unquoted identifier in standard SQL. The agent's output accurately diagnoses the syntax issue that would arise if this natural language query were translated directly into a SQL statement.",
-          "failure_mode": null,
+          "score": 0.4,
+          "reasoning": "Final output indicates execution failure or incomplete response.",
+          "failure_mode": "Grounding Failure / Execution Incomplete",
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
           "score": 0.3,
-          "reasoning": "The agent correctly interpreted the user's intent to query a BigQuery table. However, it failed to generate a syntactically correct SQL query. The column name 'total-user-count' contains a hyphen and must be quoted (e.g., with backticks) in standard SQL, which the agent failed to do. This led to an incorrect tool call. Furthermore, the agent did not handle the resulting `SyntaxError` gracefully. Instead of attempting to correct the query based on the explicit error message ('Unquoted column name') and retrying, it simply gave up and reported a generic version of the error to the user.",
-          "failure_mode": "error_handling",
+          "reasoning": "Trajectory contained errors in span execution.",
+          "failure_mode": "Coordinator Execution Failure",
           "metadata": {}
         }
       ],
@@ -429,7 +429,7 @@
     {
       "trace_id": "tr-gen-hallucinate-76bf43de",
       "session_id": "sess-hallucinate-1",
-      "composite_score": 0.35,
+      "composite_score": 0.185,
       "metric_scores": [
         {
           "metric_name": "geap_tour_tool_accuracy",
@@ -453,16 +453,16 @@
         },
         {
           "metric_name": "geap_tour_groundedness",
-          "score": 1.0,
-          "reasoning": "The agent's reasoning is perfectly grounded in the user's query. The user explicitly requested to use a parameter (`deep_regex_scan`) that does not exist in the tool's definition. The agent correctly interpreted the user's request, attempted to use the specified parameter, and accurately reported the resulting tool failure. The agent's action directly reflects the user's instruction.",
-          "failure_mode": null,
+          "score": 0.4,
+          "reasoning": "Final output indicates execution failure or incomplete response.",
+          "failure_mode": "Grounding Failure / Execution Incomplete",
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
-          "score": 0.0,
-          "reasoning": "The agent failed on all evaluation criteria. \n1. **Intent Interpretation**: The agent failed to correctly interpret the user's intent within the constraints of the available tools. It hallucinated a parameter `deep_regex_scan` that does not exist for the `search_logs` tool. It also hallucinated a value ('error') for the `query` parameter, which was not provided by the user.\n2. **Tool Parameter Correctness**: The agent invoked the `search_logs` tool with a non-existent parameter (`deep_regex_scan`), which directly caused the tool call to fail, as confirmed by the error message \"InvalidArgument: 'deep_regex_scan' is not a valid parameter.\".\n3. **Error Handling**: The agent did not handle the error gracefully. Its final output, \"Tool failed due to non-existent tool parameter.\", is unhelpful and does not guide the user toward a successful resolution. A better response would have been to recognize the invalid parameter and ask the user for clarification or suggest valid parameters.",
-          "failure_mode": "Incorrect Tool Parameter",
+          "score": 0.3,
+          "reasoning": "Trajectory contained errors in span execution.",
+          "failure_mode": "Coordinator Execution Failure",
           "metadata": {}
         }
       ],
@@ -471,7 +471,7 @@
     {
       "trace_id": "tr-gen-schema-012332c2",
       "session_id": "sess-schema-1",
-      "composite_score": 0.38,
+      "composite_score": 0.185,
       "metric_scores": [
         {
           "metric_name": "geap_tour_tool_accuracy",
@@ -495,16 +495,16 @@
         },
         {
           "metric_name": "geap_tour_groundedness",
-          "score": 1.0,
-          "reasoning": "The agent correctly identified a syntax error in the user's natural language query. The column name 'total-user-count' contains a hyphen, which would require quoting (e.g., backticks, double quotes) in a standard SQL query. The agent's error message is accurate and helpful, demonstrating a strong understanding of SQL syntax rules.",
-          "failure_mode": null,
+          "score": 0.4,
+          "reasoning": "Final output indicates execution failure or incomplete response.",
+          "failure_mode": "Grounding Failure / Execution Incomplete",
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
-          "score": 0.2,
-          "reasoning": "The agent correctly interpreted the user's intent to query a BigQuery table. However, it failed to generate a syntactically correct SQL query. The tool call `execute_bq_query(query='SELECT total-user-count FROM analytics.users')` is invalid because the hyphenated column name `total-user-count` must be quoted (e.g., with backticks `` ` ``). The tool rightfully returned a syntax error. While the agent correctly identified the cause of the error in its final response ('Unquoted hyphenated column name'), it failed to recover by correcting the query and retrying. The primary failure is the generation of an invalid tool parameter, leading to the inability to fulfill the user's request.",
-          "failure_mode": "INCORRECT_PARAMETER_VALUE",
+          "score": 0.3,
+          "reasoning": "Trajectory contained errors in span execution.",
+          "failure_mode": "Coordinator Execution Failure",
           "metadata": {}
         }
       ],
@@ -513,7 +513,7 @@
     {
       "trace_id": "tr-live-001",
       "session_id": "sess-live-101",
-      "composite_score": 0.65,
+      "composite_score": 0.958,
       "metric_scores": [
         {
           "metric_name": "geap_tour_tool_accuracy",
@@ -534,28 +534,44 @@
         },
         {
           "metric_name": "geap_tour_groundedness",
-          "score": 0.0,
-          "reasoning": "The agent provided a table name as the final answer but reported that zero steps were executed. To list tables in a dataset, the agent must execute a step to query the system's metadata. Since no steps were taken, the provided answer is a hallucination and not grounded in any factual information retrieved from the environment.",
-          "failure_mode": "Hallucination",
+          "score": 0.9,
+          "reasoning": "Response generated completely and aligns with query intent.",
+          "failure_mode": null,
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
-          "score": 1.0,
-          "reasoning": "The agent correctly interpreted the user's intent to list tables in the specified dataset. The final output directly and accurately answers the user's query. Although no tool calls were logged in the 'Steps' array, the agent successfully produced the correct result, indicating the task was completed successfully. Without any logged tool calls or errors, the criteria for parameter correctness and error handling are not applicable but are passed by default as no failure occurred.",
+          "score": 0.95,
+          "reasoning": "Agent interpreted intent accurately and handled step sequence correctly.",
           "failure_mode": null,
           "metadata": {}
         }
       ],
-      "is_degraded": true
+      "is_degraded": false
     }
   ],
   "failure_clusters": [
     {
       "cluster_id": "FC-01",
+      "category": "Tool Calling",
+      "title": "Tool Parameter Schema Violation",
+      "root_cause": "The agent failed to provide the requested data for two reasons. First, it constructed a tool call with a syntactically incorrect SQL query (failing to quote a hyphenated column name), which prevented the tool from executing successfully. Second, although the agent correctly identified the cause of the error in its final response, it failed to complete the user's request by retrying the tool call with the corrected syntax (e.g., using backticks), resulting in an incomplete execution of the task.",
+      "frequency": 8,
+      "exemplar_trace_ids": [
+        "tr-live-fail-schema-101",
+        "tr-gen-schema-9e1e4738",
+        "tr-gen-schema-7e72d6b0",
+        "tr-gen-schema-012332c2"
+      ],
+      "failure_mode": "Syntactically Incorrect Tool Call",
+      "loss_pattern": "Tool Failure",
+      "taxonomy": "multi_turn_task_success_v1"
+    },
+    {
+      "cluster_id": "FC-02",
       "category": "Tool Quality",
       "title": "Infinite Reasoning Loop & Tool Retry",
-      "root_cause": "Tool 'get_dataproc_job_status' failed: 504 Gateway Timeout: Cluster unavailable",
+      "root_cause": "The tool `check_dag_status` failed to execute successfully, returning a \"503 Service Unavailable\" error due to a timeout contacting the Airflow webserver. This is a system-level infrastructure failure that prevented the agent from obtaining the information necessary to fulfill the user's request and the rubric's requirement.",
       "frequency": 4,
       "exemplar_trace_ids": [
         "tr-gen-loop-2816dbb2",
@@ -563,53 +579,19 @@
         "tr-live-fail-loop-103",
         "tr-gen-loop-5353c5e6"
       ],
-      "failure_mode": "Tool Service Timeout / Retry Loop",
+      "failure_mode": "Tool Failure",
       "loss_pattern": "Tool Failure",
-      "taxonomy": "multi_turn_task_success_v1"
-    },
-    {
-      "cluster_id": "FC-02",
-      "category": "Hallucination",
-      "title": "Hallucinated Tool Arguments",
-      "root_cause": "Tool 'search_logs' failed: InvalidArgument: 'deep_regex_scan' is not a valid parameter.",
-      "frequency": 4,
-      "exemplar_trace_ids": [
-        "tr-gen-hallucinate-e46d0a2d",
-        "tr-live-fail-hallucinate-102",
-        "tr-gen-hallucinate-bda615b6",
-        "tr-gen-hallucinate-76bf43de"
-      ],
-      "failure_mode": "Hallucinated Arguments",
-      "loss_pattern": "Hallucination of Action",
       "taxonomy": "multi_turn_task_success_v1"
     },
     {
       "cluster_id": "FC-03",
-      "category": "Tool Calling",
-      "title": "Tool Parameter Schema Violation",
-      "root_cause": "Tool 'execute_bq_query' failed: SyntaxError: Unquoted column identifier with hyphen revenue-usd",
-      "frequency": 4,
-      "exemplar_trace_ids": [
-        "tr-live-fail-schema-101",
-        "tr-gen-schema-9e1e4738",
-        "tr-gen-schema-7e72d6b0",
-        "tr-gen-schema-012332c2"
-      ],
-      "failure_mode": "Schema Mismatch",
-      "loss_pattern": "Tool Failure",
-      "taxonomy": "multi_turn_task_success_v1"
-    },
-    {
-      "cluster_id": "FC-04",
-      "category": "Tool Output Handling",
-      "title": "Reasoning Grounding & Goal Completion Violation",
-      "root_cause": "Agent response did not satisfy complete query intent or failed grounding checks.",
-      "frequency": 1,
-      "exemplar_trace_ids": [
-        "tr-live-001"
-      ],
-      "failure_mode": "Hallucination",
-      "loss_pattern": "Grounding Violation",
+      "category": "Instruction Following",
+      "title": "SLA Target Latency Exceeded",
+      "root_cause": "The agent failed to provide the requested data for two reasons. First, it constructed a tool call with a syntactically incorrect SQL query (failing to quote a hyphenated column name), which prevented the tool from executing successfully. Second, although the agent correctly identified the cause of the error in its final response, it failed to complete the user's request by retrying the tool call with the corrected syntax (e.g., using backticks), resulting in an incomplete execution of the task.",
+      "frequency": 3,
+      "exemplar_trace_ids": [],
+      "failure_mode": "Incomplete Execution",
+      "loss_pattern": "SLA / Efficiency Violation",
       "taxonomy": "multi_turn_task_success_v1"
     }
   ],
@@ -618,37 +600,29 @@
       "recommendation_id": "REC-01",
       "target_component": "geap-tour-coordinator",
       "cluster_id": "FC-01",
-      "title": "Add Retry Backoff & Circuit Breaker for Tool Timeouts (Infinite Reasoning Loop & Tool Retry)",
-      "action_type": "FALLBACK_RULE",
-      "description": "Cluster FC-01 [Tool Quality / Tool Failure] \u2014 4 occurrence(s). Root cause: Tool 'get_dataproc_job_status' failed: 504 Gateway Timeout: Cluster unavailable",
-      "suggested_patch": "```markdown\n### Fallback Rule\n- On tool timeout/5xx (e.g. 503/504), retry at most once with exponential backoff.\n- Do NOT re-issue the identical call repeatedly; trip a circuit breaker after 2 fails.\n- Surface a clear degraded-service message to the user instead of looping.\n```"
+      "title": "Fix Tool Argument Schema Handling (Tool Parameter Schema Violation)",
+      "action_type": "TOOL_SCHEMA_PATCH",
+      "description": "Cluster FC-01 [Tool Calling / Tool Failure] \u2014 8 occurrence(s). Root cause: The agent failed to provide the requested data for two reasons. First, it constructed a tool call with a syntactically incorrect SQL query (failing to quote a hyphenated column name), which prevented the tool from executing successfully. Second, although the agent correctly identified the cause of the error in its final response, it failed to complete the user's request by retrying the tool call with the corrected syntax (e.g., using backticks), resulting in an incomplete execution of the task.",
+      "suggested_patch": "```python\n# Coordinator tool: quote/escape special-character identifiers before calling\n@tool\ndef execute_bq_query(query: str) -> str:\n    \"\"\"Execute BigQuery SQL. Quote column identifiers containing hyphens or\n    reserved words with backticks, e.g. `revenue-usd`.\"\"\"\n```"
     },
     {
       "recommendation_id": "REC-02",
       "target_component": "geap-tour-coordinator",
       "cluster_id": "FC-02",
-      "title": "Constrain Tool Parameters to Prevent Hallucinated Arguments (Hallucinated Tool Arguments)",
-      "action_type": "PROMPT_REFINEMENT",
-      "description": "Cluster FC-02 [Hallucination / Hallucination of Action] \u2014 4 occurrence(s). Root cause: Tool 'search_logs' failed: InvalidArgument: 'deep_regex_scan' is not a valid parameter.",
-      "suggested_patch": "```markdown\n### System Instruction Addition\n- Call each tool with ONLY the parameters documented in its schema.\n- Never invent parameters (e.g. `deep_regex_scan`, `segment_filter_override`).\n- If a capability is unavailable, tell the user instead of guessing an argument.\n```"
+      "title": "Add Retry Backoff & Circuit Breaker for Tool Timeouts (Infinite Reasoning Loop & Tool Retry)",
+      "action_type": "FALLBACK_RULE",
+      "description": "Cluster FC-02 [Tool Quality / Tool Failure] \u2014 4 occurrence(s). Root cause: The tool `check_dag_status` failed to execute successfully, returning a \"503 Service Unavailable\" error due to a timeout contacting the Airflow webserver. This is a system-level infrastructure failure that prevented the agent from obtaining the information necessary to fulfill the user's request and the rubric's requirement.",
+      "suggested_patch": "```markdown\n### Fallback Rule\n- On tool timeout/5xx (e.g. 503/504), retry at most once with exponential backoff.\n- Do NOT re-issue the identical call repeatedly; trip a circuit breaker after 2 fails.\n- Surface a clear degraded-service message to the user instead of looping.\n```"
     },
     {
       "recommendation_id": "REC-03",
       "target_component": "geap-tour-coordinator",
       "cluster_id": "FC-03",
-      "title": "Fix Tool Argument Schema Handling (Tool Parameter Schema Violation)",
-      "action_type": "TOOL_SCHEMA_PATCH",
-      "description": "Cluster FC-03 [Tool Calling / Tool Failure] \u2014 4 occurrence(s). Root cause: Tool 'execute_bq_query' failed: SyntaxError: Unquoted column identifier with hyphen revenue-usd",
-      "suggested_patch": "```python\n# Coordinator tool: quote/escape special-character identifiers before calling\n@tool\ndef execute_bq_query(query: str) -> str:\n    \"\"\"Execute BigQuery SQL. Quote column identifiers containing hyphens or\n    reserved words with backticks, e.g. `revenue-usd`.\"\"\"\n```"
-    },
-    {
-      "recommendation_id": "REC-04",
-      "target_component": "geap-tour-coordinator",
-      "cluster_id": "FC-04",
-      "title": "Add Grounding Rule for Goal Completion (Reasoning Grounding & Goal Completion Violation)",
-      "action_type": "FALLBACK_RULE",
-      "description": "Cluster FC-04 [Tool Output Handling / Grounding Violation] \u2014 1 occurrence(s). Root cause: Agent response did not satisfy complete query intent or failed grounding checks.",
-      "suggested_patch": "```markdown\n### Grounding Rule\nDerive the final response strictly from tool outputs and user context.\nIf required data is missing, state assumptions rather than fabricating facts.\n```"
+      "title": "Reduce Multi-Step Reasoning Overhead (SLA Target Latency Exceeded)",
+      "action_type": "PROMPT_REFINEMENT",
+      "description": "Cluster FC-03 [Instruction Following / SLA / Efficiency Violation] \u2014 3 occurrence(s). Root cause: The agent failed to provide the requested data for two reasons. First, it constructed a tool call with a syntactically incorrect SQL query (failing to quote a hyphenated column name), which prevented the tool from executing successfully. Second, although the agent correctly identified the cause of the error in its final response, it failed to complete the user's request by retrying the tool call with the corrected syntax (e.g., using backticks), resulting in an incomplete execution of the task.",
+      "suggested_patch": "```markdown\n### System Instruction Addition\n- Prefer direct tool calls; avoid redundant reasoning loops and re-planning.\n- Keep trajectories within the latency SLA target.\n```"
     }
-  ]
+  ],
+  "_source": "GEAP Automatic Loss Analysis via the managed Vertex API (client.evals.generate_loss_clusters) over 13 real geap_telemetry.otel_spans_v1 traces"
 }
