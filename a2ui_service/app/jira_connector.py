@@ -85,7 +85,12 @@ def create_issue(ticket: dict, project_key: str | None = None) -> dict:
             "reason": r.text[:300],
         }
     except Exception as e:  # pragma: no cover - network dependent
-        return {"ok": False, "status": "exception", "cluster_id": ticket.get("cluster_id"), "reason": str(e)[:200]}
+        return {
+            "ok": False,
+            "status": "exception",
+            "cluster_id": ticket.get("cluster_id"),
+            "reason": str(e)[:200],
+        }
 
 
 def file_all(report: dict, project_key: str | None = None) -> list[dict]:

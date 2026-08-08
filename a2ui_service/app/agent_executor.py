@@ -6,6 +6,8 @@ tag GE silently drops the canvas). Served over HTTP on Cloud Run because GE cann
 A2A agents invoked on Vertex Agent Runtime.
 """
 
+import re
+
 from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.events import EventQueue
 from a2a.server.tasks import TaskUpdater
@@ -13,7 +15,7 @@ from a2a.types import DataPart, Part, TextPart
 from a2a.utils import new_task
 
 from app.jira import build_tickets
-from app.jira_connector import file_all
+from app.jira_connector import JIRA_INSTANCE_URL, file_all
 from app.report_data import cluster_by_id, load_report, recommendation_for
 from app.ui_builder import (
     build_detail_command,
@@ -24,7 +26,16 @@ from app.ui_builder import (
 
 A2UI_MIMETYPE = "application/json+a2ui"
 _TICKET_KEYWORDS = ("ticket", "jira", "remediat", "create issue", "how do i fix", "how to fix")
-_FILE_KEYWORDS = ("file ", "file them", "file these", "file the", "submit", "push to jira", "open in jira")
+# Filing verbs (word-boundary matched so 'profile' never triggers 'file'); requires 'jira' present.
+_FILE_VERBS = ("file", "submit", "push", "upload")
+
+
+def _wants_file(name: str | None, text: str) -> bool:
+    if name == "file_jira":
+        return True
+    if "jira" not in text:
+        return False
+    return any(re.search(rf"\b{v}\b", text) for v in _FILE_VERBS)
 
 
 def _parts(text: str, ui_messages: list) -> list:
@@ -43,7 +54,7 @@ def _incoming_action(context) -> dict | None:
     text turn (initial "show the report").
     """
     msg = getattr(context, "message", None)
-    for part in (getattr(msg, "parts", None) or []):
+    for part in getattr(msg, "parts", None) or []:
         root = getattr(part, "root", part)
         data = getattr(root, "data", None)
         if isinstance(data, dict):
@@ -92,8 +103,8 @@ def _summary(report: dict) -> str:
         rec = recommendation_for(report, top["cluster_id"]) or {}
         top_fix = f" Top recommended fix: {rec.get('title', '')} [{rec.get('action_type', '')}]."
     return (
-        f"The coordinator shows {degraded}/{total} degraded traces (avg composite {avg:.3f}). "
-        f"Top failure clusters: {modes}.{top_fix}"
+        f"On an injected failure-probe cohort, the coordinator shows {degraded}/{total} degraded "
+        f"traces (avg composite {avg:.3f}). Top failure clusters: {modes}.{top_fix}"
     )
 
 
@@ -115,7 +126,7 @@ class FlywheelReportExecutor(AgentExecutor):
         name = action.get("name") if action else None
         cluster_id = _ctx_value(action, "cluster_id") if action else None
         text = _incoming_text(context)
-        wants_file = name == "file_jira" or any(k in text for k in _FILE_KEYWORDS)
+        wants_file = _wants_file(name, text)
         wants_tickets = name == "tickets" or any(k in text for k in _TICKET_KEYWORDS)
 
         if name == "drilldown" and cluster_id:
@@ -133,11 +144,11 @@ class FlywheelReportExecutor(AgentExecutor):
             commands = build_file_result_command(results)
             created = sum(1 for r in results if r.get("ok"))
             summary = (
-                f"Filed {created}/{len(results)} Jira issues via the jira-federated connector "
-                "(jwortz.atlassian.net)."
+                f"Filed {created}/{len(results)} Jira issues in {JIRA_INSTANCE_URL} — the same "
+                "instance the GE jira-federated connector indexes."
                 if created
                 else "Dry run: Jira credentials aren't configured on the service yet, so no issues "
-                "were created. The import-ready tickets are available at /tickets.json and /tickets.csv."
+                "were created. The import-ready tickets are at /tickets.json and /tickets.csv."
             )
         elif wants_tickets:
             commands = build_tickets_command(report)

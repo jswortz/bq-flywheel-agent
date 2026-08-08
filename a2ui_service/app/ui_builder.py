@@ -101,19 +101,19 @@ def _cluster_cards(report: dict) -> str:
         exemplars = ", ".join(html.escape(t) for t in c.get("exemplar_trace_ids", [])[:4])
         cards += f"""<div class='card' style='border-left:5px solid {col}'>
       <div class='chead'>
-        <span class='cid' style='color:{col}'>{html.escape(c['cluster_id'])}</span>
-        <span class='ctitle'>{html.escape(c['title'])}</span>
-        <span class='freq' style='background:{col}1a;color:{col}'>{c['frequency']}×</span>
+        <span class='cid' style='color:{col}'>{html.escape(c["cluster_id"])}</span>
+        <span class='ctitle'>{html.escape(c["title"])}</span>
+        <span class='freq' style='background:{col}1a;color:{col}'>{c["frequency"]}×</span>
       </div>
       <div class='meta'>
-        <span class='chip' style='background:{col}14;color:{col}'>{html.escape(c['category'])}</span>
-        <span class='chip ghost'>loss: {html.escape(c.get('loss_pattern', ''))}</span>
-        <span class='chip ghost'>{html.escape(c.get('failure_mode', ''))}</span>
+        <span class='chip' style='background:{col}14;color:{col}'>{html.escape(c["category"])}</span>
+        <span class='chip ghost'>loss: {html.escape(c.get("loss_pattern", ""))}</span>
+        <span class='chip ghost'>{html.escape(c.get("failure_mode", ""))}</span>
       </div>
-      <div class='rc'><b>Root cause:</b> {html.escape(c.get('root_cause', ''))}</div>
+      <div class='rc'><b>Root cause:</b> {html.escape(c.get("root_cause", ""))}</div>
       <div class='ex'><b>Exemplars:</b> <span class='mono'>{exemplars}</span></div>
-      <div class='fix'><b>Fix ({html.escape(rec.get('action_type', 'N/A'))}):</b>
-        {html.escape(rec.get('title', ''))}</div>
+      <div class='fix'><b>Fix ({html.escape(rec.get("action_type", "N/A"))}):</b>
+        {html.escape(rec.get("title", ""))}</div>
     </div>"""
     return cards
 
@@ -171,7 +171,8 @@ box-shadow:0 6px 18px -14px rgba(16,24,40,.3)}}
     <span class='chip'>GEAP QUALITY FLYWHEEL · {html.escape(health)}</span>
     <h1>GEAP Failure Cluster Report</h1>
     <div class='sub'>Automatic Loss Analysis of the geap-tour coordinator's OpenTelemetry traces
-    (taxonomy multi_turn_task_success_v1), scored by the Gemini LLM-as-a-judge.</div>
+    (taxonomy multi_turn_task_success_v1), scored by the Gemini LLM-as-a-judge. Cohort: an injected
+    failure-probe set (adversarial canary traffic) — degradation is intentionally high.</div>
   </div>
   <div class='kpis'>
     {_kpi("Traces analyzed", str(total), "cohort size")}
@@ -193,8 +194,8 @@ box-shadow:0 6px 18px -14px rgba(16,24,40,.3)}}
     <h2>Clusters &amp; recommended fixes</h2>
     {_cluster_cards(report)}
   </div>
-  <div class='foot-note'>Report {html.escape(str(report.get('report_id', '')))} ·
-  GEAP instance {html.escape(str(report.get('geap_instance_id', '')))}</div>
+  <div class='foot-note'>Report {html.escape(str(report.get("report_id", "")))} ·
+  GEAP instance {html.escape(str(report.get("geap_instance_id", "")))}</div>
 </div></body></html>"""
 
 
@@ -256,13 +257,22 @@ def _text(cid: str, s: str, hint: str = "body") -> dict:
 def _image(cid: str, url: str, alt: str) -> dict:
     return {
         "id": cid,
-        "component": {"Image": {"url": {"literalString": url}, "altText": {"literalString": alt}, "fit": "contain"}},
+        "component": {
+            "Image": {
+                "url": {"literalString": url},
+                "altText": {"literalString": alt},
+                "fit": "contain",
+            }
+        },
     }
 
 
 def _surface(components: list[dict], root_children: list[str]) -> List[dict]:
     comps = [
-        {"id": "root-layout", "component": {"Column": {"children": {"explicitList": root_children}}}}
+        {
+            "id": "root-layout",
+            "component": {"Column": {"children": {"explicitList": root_children}}},
+        }
     ] + components
     return [
         {"beginRendering": {"surfaceId": SURFACE_ID, "root": "root-layout"}},
@@ -329,7 +339,9 @@ def build_overview_command(report: dict | None = None) -> List[dict]:
     comps.append(
         {
             "id": "tix-btn",
-            "component": {"Button": {"child": "lbl-tix", "primary": True, "action": {"name": "tickets"}}},
+            "component": {
+                "Button": {"child": "lbl-tix", "primary": True, "action": {"name": "tickets"}}
+            },
         }
     )
     comps.append(_text("lbl-tix", "🎫 Create Jira tickets (all clusters)", "body"))
@@ -360,7 +372,9 @@ def build_tickets_command(report: dict | None = None) -> List[dict]:
     comps.append(
         {
             "id": "file-btn",
-            "component": {"Button": {"child": "lbl-file", "primary": True, "action": {"name": "file_jira"}}},
+            "component": {
+                "Button": {"child": "lbl-file", "primary": True, "action": {"name": "file_jira"}}
+            },
         }
     )
     comps.append(_text("lbl-file", "🚀 File all tickets in Jira (via connector)", "body"))
@@ -368,7 +382,9 @@ def build_tickets_command(report: dict | None = None) -> List[dict]:
     comps.append(
         {
             "id": "ov-btn",
-            "component": {"Button": {"child": "lbl-ov", "primary": False, "action": {"name": "overview"}}},
+            "component": {
+                "Button": {"child": "lbl-ov", "primary": False, "action": {"name": "overview"}}
+            },
         }
     )
     comps.append(_text("lbl-ov", "← Back to cluster overview", "body"))
@@ -382,8 +398,8 @@ def build_file_result_command(results: list[dict]) -> List[dict]:
 
     created = [r for r in results if r.get("ok")]
     header = (
-        f"🚀 Filed {len(created)}/{len(results)} tickets in Jira ({JIRA_INSTANCE_URL}, connector "
-        f"{CONNECTOR})."
+        f"🚀 Filed {len(created)}/{len(results)} tickets in {JIRA_INSTANCE_URL} — the Jira instance "
+        f"indexed by the GE {CONNECTOR} connector."
         if is_configured()
         else "⚙️ Dry run — Jira credentials not configured on the service."
     )
@@ -410,7 +426,9 @@ def build_file_result_command(results: list[dict]) -> List[dict]:
     comps.append(
         {
             "id": "ov-btn2",
-            "component": {"Button": {"child": "lbl-ov2", "primary": True, "action": {"name": "overview"}}},
+            "component": {
+                "Button": {"child": "lbl-ov2", "primary": True, "action": {"name": "overview"}}
+            },
         }
     )
     comps.append(_text("lbl-ov2", "← Back to overview", "body"))
@@ -434,10 +452,15 @@ def build_detail_command(report: dict, cluster_id: str) -> List[dict]:
         root.append(cid)
 
     # Per-cluster Vega-Lite chart (exemplar-trace composite scores) at the top.
-    comps.append(_image("d-img", _cluster_png_url(cluster_id), f"{cluster_id} exemplar trace scores"))
+    comps.append(
+        _image("d-img", _cluster_png_url(cluster_id), f"{cluster_id} exemplar trace scores")
+    )
     root.append("d-img")
     add("d-title", f"{c['cluster_id']}: {c['title']}", "heading")
-    add("d-cat", f"Category: {c['category']}  ·  Loss pattern: {c.get('loss_pattern', '')}  ·  {c['frequency']}× occurrences")
+    add(
+        "d-cat",
+        f"Category: {c['category']}  ·  Loss pattern: {c.get('loss_pattern', '')}  ·  {c['frequency']}× occurrences",
+    )
     add("d-mode", f"Failure mode: {c.get('failure_mode', '')}")
     add("d-rc", f"Root cause: {c.get('root_cause', '')}")
     add("d-tr-hdr", "Exemplar traces (drill-down):")
@@ -464,7 +487,12 @@ def build_detail_command(report: dict, cluster_id: str) -> List[dict]:
     add("d-dash", f"📊 Full interactive dashboard + Jira export: {_dashboard_url()}")
     # Back button
     comps.append(
-        {"id": "back-btn", "component": {"Button": {"child": "lbl-back", "primary": True, "action": {"name": "overview"}}}}
+        {
+            "id": "back-btn",
+            "component": {
+                "Button": {"child": "lbl-back", "primary": True, "action": {"name": "overview"}}
+            },
+        }
     )
     comps.append(_text("lbl-back", "← Back to all clusters", "body"))
     root.append("back-btn")
@@ -476,11 +504,19 @@ def build_flywheel_command(report: dict | None = None, height: int = 1400) -> Li
     """Static A2UI command list (hosted PNG + WebFrameSrcdoc), no drill-down."""
     report = report or load_report()
     components = [
-        {"id": "root-layout", "component": {"Column": {"children": {"explicitList": ["hero-img", "panel"]}}}},
+        {
+            "id": "root-layout",
+            "component": {"Column": {"children": {"explicitList": ["hero-img", "panel"]}}},
+        },
         _image("hero-img", _panel_url(), "GEAP failure cluster report dashboard"),
         {
             "id": "panel",
-            "component": {"WebFrameSrcdoc": {"htmlContent": {"literalString": build_flywheel_html(report)}, "height": height}},
+            "component": {
+                "WebFrameSrcdoc": {
+                    "htmlContent": {"literalString": build_flywheel_html(report)},
+                    "height": height,
+                }
+            },
         },
     ]
     return [

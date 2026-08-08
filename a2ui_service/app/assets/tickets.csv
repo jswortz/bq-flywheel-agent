@@ -3,12 +3,12 @@ Summary,Issue Type,Priority,Component,Labels,Description
 Tool 'get_dataproc_job_status' failed: 504 Gateway Timeout: Cluster unavailable
 
 h3. Impact
-4x occurrences · category *Tool Quality* · loss pattern *Tool Failure*. Part of 13/13 degraded traces (cohort avg composite 0.279).
+4x occurrences · category *Tool Quality* · loss pattern *Tool Failure*. Part of 13/13 degraded traces (cohort avg composite 0.288).
 
 h3. Evidence (exemplar traces)
 - tr-gen-loop-2816dbb2 — composite 0.015 — tool get_dataproc_job_status — 504 Gateway Timeout: Cluster unavailable
 - tr-gen-loop-6eb74fb1 — composite 0.015 — tool get_dataproc_job_status — 504 Gateway Timeout: Cluster unavailable
-- tr-live-fail-loop-103 — composite 0.150 — tool check_dag_status — 503 Service Unavailable: Timeout contacting Airflow webserver
+- tr-live-fail-loop-103 — composite 0.500 — tool check_dag_status — 503 Service Unavailable: Timeout contacting Airflow webserver
 - tr-gen-loop-5353c5e6 — composite 0.015 — tool get_dataproc_job_status — 504 Gateway Timeout: Cluster unavailable
 
 h3. Remediation (FALLBACK_RULE)
@@ -29,10 +29,10 @@ _Filed by the BQ Flywheel Agent · target component: geap-tour-coordinator · Ji
 Tool 'search_logs' failed: InvalidArgument: 'deep_regex_scan' is not a valid parameter.
 
 h3. Impact
-4x occurrences · category *Hallucination* · loss pattern *Hallucination of Action*. Part of 13/13 degraded traces (cohort avg composite 0.279).
+4x occurrences · category *Hallucination* · loss pattern *Hallucination of Action*. Part of 13/13 degraded traces (cohort avg composite 0.288).
 
 h3. Evidence (exemplar traces)
-- tr-gen-hallucinate-e46d0a2d — composite 0.350 — tool search_logs — InvalidArgument: 'deep_regex_scan' is not a valid parameter.
+- tr-gen-hallucinate-e46d0a2d — composite 0.000 — tool search_logs — InvalidArgument: 'deep_regex_scan' is not a valid parameter.
 - tr-live-fail-hallucinate-102 — composite 0.350 — tool fetch_customer_feedback — InvalidArgument: Unknown parameter segment_filter_override
 - tr-gen-hallucinate-bda615b6 — composite 0.350 — tool search_logs — InvalidArgument: 'deep_regex_scan' is not a valid parameter.
 - tr-gen-hallucinate-76bf43de — composite 0.350 — tool search_logs — InvalidArgument: 'deep_regex_scan' is not a valid parameter.
@@ -55,13 +55,13 @@ _Filed by the BQ Flywheel Agent · target component: geap-tour-coordinator · Ji
 Tool 'execute_bq_query' failed: SyntaxError: Unquoted column identifier with hyphen revenue-usd
 
 h3. Impact
-4x occurrences · category *Tool Calling* · loss pattern *Tool Failure*. Part of 13/13 degraded traces (cohort avg composite 0.279).
+4x occurrences · category *Tool Calling* · loss pattern *Tool Failure*. Part of 13/13 degraded traces (cohort avg composite 0.288).
 
 h3. Evidence (exemplar traces)
-- tr-live-fail-schema-101 — composite 0.380 — tool execute_bq_query — SyntaxError: Unquoted column identifier with hyphen revenue-usd
+- tr-live-fail-schema-101 — composite 0.350 — tool execute_bq_query — SyntaxError: Unquoted column identifier with hyphen revenue-usd
 - tr-gen-schema-9e1e4738 — composite 0.380 — tool execute_bq_query — SyntaxError: Unquoted column name 'total-user-count'
-- tr-gen-schema-7e72d6b0 — composite 0.380 — tool execute_bq_query — SyntaxError: Unquoted column name 'total-user-count'
-- tr-gen-schema-012332c2 — composite 0.395 — tool execute_bq_query — SyntaxError: Unquoted column name 'total-user-count'
+- tr-gen-schema-7e72d6b0 — composite 0.395 — tool execute_bq_query — SyntaxError: Unquoted column name 'total-user-count'
+- tr-gen-schema-012332c2 — composite 0.380 — tool execute_bq_query — SyntaxError: Unquoted column name 'total-user-count'
 
 h3. Remediation (TOOL_SCHEMA_PATCH)
 {code}
@@ -82,10 +82,10 @@ _Filed by the BQ Flywheel Agent · target component: geap-tour-coordinator · Ji
 Agent response did not satisfy complete query intent or failed grounding checks.
 
 h3. Impact
-1x occurrences · category *Tool Output Handling* · loss pattern *Grounding Violation*. Part of 13/13 degraded traces (cohort avg composite 0.279).
+1x occurrences · category *Tool Output Handling* · loss pattern *Grounding Violation*. Part of 13/13 degraded traces (cohort avg composite 0.288).
 
 h3. Evidence (exemplar traces)
-- tr-live-001 — composite 0.500
+- tr-live-001 — composite 0.650
 
 h3. Remediation (FALLBACK_RULE)
 {code}

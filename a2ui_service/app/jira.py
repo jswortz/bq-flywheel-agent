@@ -82,7 +82,9 @@ def build_tickets(report: dict, project_key: str = DEFAULT_PROJECT_KEY) -> list[
         ]
         steps = _patch_steps(rec)
 
-        description_md = _description_md(cluster, rec, evidence, steps, acceptance, total, degraded, avg)
+        description_md = _description_md(
+            cluster, rec, evidence, steps, acceptance, total, degraded, avg
+        )
 
         tickets.append(
             {

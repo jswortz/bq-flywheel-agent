@@ -1,7 +1,7 @@
 # BQ Flywheel Evaluation & Optimization Report
 
-**Report ID:** `RPT-20260807-221504`  
-**Timestamp:** `2026-08-07T22:15:04.380725`  
+**Report ID:** `RPT-20260808-005756`  
+**Timestamp:** `2026-08-08T00:57:56.558935`  
 **GEAP Instance ID:** `gemini-enterprise-1763490144996`  
 
 ## 1. Cohort Executive Summary
@@ -10,14 +10,14 @@
 | :--- | :--- |
 | **Total Traces Analyzed** | 13 |
 | **Degraded / Failed Traces** | 13 |
-| **Average Composite Score** | **0.279** / 1.000 |
+| **Average Composite Score** | **0.288** / 1.000 |
 | **Overall Cohort Health** | ⚠️ ACTION REQUIRED |
 
 ### Rubric Metric Summary
 
 | Metric | Mean Score | Pass Rate (≥ 0.70) |
 | :--- | :---: | :---: |
-| `geap_tour_coordinator_rubric` | 0.169 | 8% |
+| `geap_tour_coordinator_rubric` | 0.231 | 15% |
 | `geap_tour_groundedness` | 0.615 | 62% |
 | `geap_tour_sla_bounds` | 0.077 | 8% |
 | `geap_tour_tool_accuracy` | 0.077 | 8% |

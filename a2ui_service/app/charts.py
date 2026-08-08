@@ -255,8 +255,9 @@ def render_dashboard_html(report: dict, out_path: str) -> str:
     body += (
         "<div class='hero'><span class='chip'>GEAP QUALITY FLYWHEEL · INTERACTIVE</span>"
         "<h1>GEAP Failure Cluster Report</h1>"
-        "<div class='sub'>Click a cluster bar to drill into its traces. Hover for details. "
-        "All values below are copy/pasteable (Copy · CSV · Excel).</div></div>"
+        "<div class='sub'>Cohort: an injected failure-probe set (adversarial canary traffic), so "
+        "degradation is intentionally high. Click a cluster bar to drill into its traces; hover for "
+        "details. All values below are copy/pasteable (Copy · CSV · Excel).</div></div>"
     )
     body += "<div class='card'><h2>Failure clusters — interactive cross-filter</h2><div id='vis'></div></div>"
     body += (
@@ -281,12 +282,20 @@ def render_dashboard_html(report: dict, out_path: str) -> str:
     )
     body += f"<div class='foot'>Report {report_id} · GEAP instance {geap}</div></div>"
 
-    # Scripts: embed data safely, wire Vega + DataTables + copy helpers.
+    # Scripts: embed data safely (escape </ so no string can break out of <script>).
+    def _j(obj) -> str:
+        return (
+            json.dumps(obj)
+            .replace("</", "<\\/")
+            .replace("\u2028", "\\u2028")
+            .replace("\u2029", "\\u2029")
+        )
+
     script = (
         "<script>\n"
-        f"const SPEC = {json.dumps(spec)};\n"
-        f"const REPORT = {json.dumps(full_json)};\n"
-        f"const TICKETS = {json.dumps(tickets_json)};\n"
+        f"const SPEC = {_j(spec)};\n"
+        f"const REPORT = {_j(full_json)};\n"
+        f"const TICKETS = {_j(tickets_json)};\n"
         "document.getElementById('rawjson').textContent = REPORT;\n"
         "vegaEmbed('#vis', SPEC, {actions:true});\n"
         "new DataTable('#tbl', {layout:{topStart:{buttons:['copy','csv','excel']}}, "
@@ -313,7 +322,9 @@ def render_all(report: dict, assets_dir: str) -> list[str]:
     written = []
     for c in report.get("failure_clusters", []):
         cid = c["cluster_id"]
-        written.append(render_cluster_png(report, cid, os.path.join(assets_dir, f"cluster_{cid}.png")))
+        written.append(
+            render_cluster_png(report, cid, os.path.join(assets_dir, f"cluster_{cid}.png"))
+        )
     written.append(render_dashboard_html(report, os.path.join(assets_dir, "dashboard.html")))
     os.makedirs(assets_dir, exist_ok=True)
     tj = os.path.join(assets_dir, "tickets.json")
