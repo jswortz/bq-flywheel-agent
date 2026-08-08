@@ -223,12 +223,33 @@ def _recs_html(report: dict) -> str:
     return out
 
 
+def _tickets_html(report: dict) -> str:
+    import html as _h
+
+    from app.jira import build_tickets, ticket_text
+
+    out = ""
+    for t in build_tickets(report):
+        out += (
+            "<div class='rec'>"
+            f"<div class='rec-h'>{_h.escape(t['cluster_id'])} · {_h.escape(t['summary'])} "
+            f"<span class='pill'>{_h.escape(t['priority'])}</span> "
+            f"<span class='pill'>{_h.escape(t['issue_type'])}</span></div>"
+            f"<div class='codewrap'><button class='copy' onclick='copyText(this)'>Copy ticket</button>"
+            f"<pre><code>{_h.escape(ticket_text(t))}</code></pre></div></div>"
+        )
+    return out
+
+
 def render_dashboard_html(report: dict, out_path: str) -> str:
+    from app.jira import to_json
+
     spec = _dashboard_spec(report)
     records = build_records(report)
     report_id = report.get("report_id", "")
     geap = report.get("geap_instance_id", "")
     full_json = json.dumps(report, indent=2)
+    tickets_json = to_json(report)
 
     body = _DASH_HEAD
     body += (
@@ -245,6 +266,14 @@ def render_dashboard_html(report: dict, out_path: str) -> str:
     )
     body += "<div class='card'><h2>Recommended fixes</h2>" + _recs_html(report) + "</div>"
     body += (
+        "<div class='card'><h2>Jira remediation tickets — improve the coordinator</h2>"
+        "<button class='btn' onclick='copyTickets()'>Copy all tickets (REST JSON)</button>"
+        "<a class='btn' href='/tickets.csv' download style='text-decoration:none'>Download Jira CSV</a>"
+        "<a class='btn' href='/tickets.json' style='text-decoration:none;background:#5f6368'>Open tickets.json</a>"
+        + _tickets_html(report)
+        + "</div>"
+    )
+    body += (
         "<div class='card'><h2>Raw report JSON</h2>"
         "<button class='btn' onclick='copyJson()'>Copy full report JSON</button>"
         "<details><summary>Show JSON</summary>"
@@ -257,6 +286,7 @@ def render_dashboard_html(report: dict, out_path: str) -> str:
         "<script>\n"
         f"const SPEC = {json.dumps(spec)};\n"
         f"const REPORT = {json.dumps(full_json)};\n"
+        f"const TICKETS = {json.dumps(tickets_json)};\n"
         "document.getElementById('rawjson').textContent = REPORT;\n"
         "vegaEmbed('#vis', SPEC, {actions:true});\n"
         "new DataTable('#tbl', {layout:{topStart:{buttons:['copy','csv','excel']}}, "
@@ -265,6 +295,7 @@ def render_dashboard_html(report: dict, out_path: str) -> str:
         "btn.parentElement.querySelector('code').textContent);btn.textContent='Copied';"
         "setTimeout(()=>btn.textContent='Copy',1200);}\n"
         "function copyJson(){navigator.clipboard.writeText(REPORT);}\n"
+        "function copyTickets(){navigator.clipboard.writeText(TICKETS);}\n"
         "</script></body></html>"
     )
     html = body + script
@@ -276,10 +307,20 @@ def render_dashboard_html(report: dict, out_path: str) -> str:
 
 
 def render_all(report: dict, assets_dir: str) -> list[str]:
-    """Render per-cluster PNGs + the interactive dashboard HTML into assets_dir."""
+    """Render per-cluster PNGs + interactive dashboard + Jira import files into assets_dir."""
+    from app.jira import to_csv, to_json
+
     written = []
     for c in report.get("failure_clusters", []):
         cid = c["cluster_id"]
         written.append(render_cluster_png(report, cid, os.path.join(assets_dir, f"cluster_{cid}.png")))
     written.append(render_dashboard_html(report, os.path.join(assets_dir, "dashboard.html")))
+    os.makedirs(assets_dir, exist_ok=True)
+    tj = os.path.join(assets_dir, "tickets.json")
+    tc = os.path.join(assets_dir, "tickets.csv")
+    with open(tj, "w", encoding="utf-8") as f:
+        f.write(to_json(report))
+    with open(tc, "w", encoding="utf-8") as f:
+        f.write(to_csv(report))
+    written += [tj, tc]
     return written

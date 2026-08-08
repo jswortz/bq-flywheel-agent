@@ -237,6 +237,14 @@ def _dashboard_url() -> str:
     return f"{_APP_URL}/dashboard"
 
 
+def _tickets_json_url() -> str:
+    return f"{_APP_URL}/tickets.json"
+
+
+def _tickets_csv_url() -> str:
+    return f"{_APP_URL}/tickets.csv"
+
+
 SURFACE_ID = "flywheel-report"
 
 
@@ -269,36 +277,93 @@ def build_overview_command(report: dict | None = None) -> List[dict]:
     context; the executor then renders that cluster's detail surface.
     """
     report = report or load_report()
+    from app.jira import build_tickets
+
+    tickets = {t["cluster_id"]: t for t in build_tickets(report)}
     comps: list[dict] = [
         _image("hero-img", _panel_url(), "GEAP failure cluster report dashboard"),
-        _text("dash-link", f"📊 Interactive dashboard (charts + copy/pasteable data): {_dashboard_url()}", "body"),
-        _text("hdr", "🔎 Drill into a failure cluster:", "body"),
+        _text(
+            "dash-link",
+            f"📊 Interactive dashboard (charts + copy/pasteable data + Jira tickets): {_dashboard_url()}",
+            "body",
+        ),
+        _text(
+            "tix-link",
+            f"🎫 Import-ready Jira tickets: {_tickets_json_url()} (REST JSON) · {_tickets_csv_url()} (CSV). "
+            "Ask me to “create Jira tickets” for the full copy/pasteable tickets.",
+            "body",
+        ),
+        _text("hdr", "Failure clusters, remediation & Jira tickets", "heading"),
     ]
-    root = ["hero-img", "dash-link", "hdr"]
+    root = ["hero-img", "dash-link", "tix-link", "hdr"]
     for c in report.get("failure_clusters", []):
         cid = c["cluster_id"]
-        btn_id, lbl_id = f"btn-{cid}", f"lbl-{cid}"
-        label = f"{cid} · {c['title']} — {c['category']} ({c['frequency']}×)  ▸"
+        t = tickets.get(cid, {})
+        block = (
+            f"● {cid} · {c['title']}  [{c['category']} · {c['frequency']}× · "
+            f"{t.get('priority', '')} priority]\n"
+            f"Root cause: {c.get('root_cause', '')}\n"
+            f"Remediation ({t.get('action_type', '')}):\n{t.get('remediation', '')}"
+        )
+        comps.append(_text(f"cl-{cid}", block, "body"))
+        root.append(f"cl-{cid}")
+        # Bonus drill-down button (works where GE round-trips A2UI actions).
         comps.append(
             {
-                "id": btn_id,
+                "id": f"btn-{cid}",
                 "component": {
                     "Button": {
-                        "child": lbl_id,
+                        "child": f"lbl-{cid}",
                         "primary": False,
-                        "action": {"name": "drilldown", "context": [{"key": "cluster_id", "value": {"literalString": cid}}]},
+                        "action": {
+                            "name": "drilldown",
+                            "context": [{"key": "cluster_id", "value": {"literalString": cid}}],
+                        },
                     }
                 },
             }
         )
-        comps.append(_text(lbl_id, label, "body"))
-        root.append(btn_id)
-    # refresh
+        comps.append(_text(f"lbl-{cid}", f"▸ {cid}: full Jira ticket + per-trace detail", "body"))
+        root.append(f"btn-{cid}")
+    # "Create Jira tickets" button
     comps.append(
-        {"id": "refresh-btn", "component": {"Button": {"child": "lbl-refresh", "primary": False, "action": {"name": "refresh"}}}}
+        {
+            "id": "tix-btn",
+            "component": {"Button": {"child": "lbl-tix", "primary": True, "action": {"name": "tickets"}}},
+        }
     )
-    comps.append(_text("lbl-refresh", "↻ Refresh report", "body"))
-    root.append("refresh-btn")
+    comps.append(_text("lbl-tix", "🎫 Create Jira tickets (all clusters)", "body"))
+    root.append("tix-btn")
+    return _surface(comps, root)
+
+
+def build_tickets_command(report: dict | None = None) -> List[dict]:
+    """All Jira remediation tickets as copy/pasteable native Text + import links."""
+    report = report or load_report()
+    from app.jira import build_tickets, ticket_text
+
+    comps: list[dict] = [
+        _text("t-hdr", "🎫 Jira remediation tickets — one per failure cluster", "heading"),
+        _text(
+            "t-links",
+            f"Import-ready: {_tickets_json_url()} (REST v2 payloads) · {_tickets_csv_url()} (Jira CSV importer). "
+            f"Interactive + copy buttons: {_dashboard_url()}",
+            "body",
+        ),
+    ]
+    root = ["t-hdr", "t-links"]
+    for t in build_tickets(report):
+        cid = t["cluster_id"]
+        comps.append(_text(f"tk-{cid}", ticket_text(t), "body"))
+        root.append(f"tk-{cid}")
+    comps.append(
+        {
+            "id": "ov-btn",
+            "component": {"Button": {"child": "lbl-ov", "primary": True, "action": {"name": "overview"}}},
+        }
+    )
+    comps.append(_text("lbl-ov", "← Back to cluster overview", "body"))
+    root.append("ov-btn")
     return _surface(comps, root)
 
 
@@ -338,7 +403,14 @@ def build_detail_command(report: dict, cluster_id: str) -> List[dict]:
     add("d-fix-hdr", f"Recommended fix — {rec.get('action_type', 'N/A')}:")
     add("d-fix", rec.get("title", ""))
     add("d-fix-desc", rec.get("description", ""))
-    add("d-dash", f"📊 Full interactive dashboard (copy/pasteable): {_dashboard_url()}")
+    # Full copy/pasteable Jira ticket for this cluster.
+    from app.jira import build_tickets, ticket_text
+
+    tk = next((t for t in build_tickets(report) if t["cluster_id"] == cluster_id), None)
+    if tk:
+        add("d-ticket-hdr", "🎫 Jira ticket (copy/pasteable):")
+        add("d-ticket", ticket_text(tk))
+    add("d-dash", f"📊 Full interactive dashboard + Jira export: {_dashboard_url()}")
     # Back button
     comps.append(
         {"id": "back-btn", "component": {"Button": {"child": "lbl-back", "primary": True, "action": {"name": "overview"}}}}

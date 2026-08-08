@@ -12,10 +12,12 @@ from a2a.server.tasks import TaskUpdater
 from a2a.types import DataPart, Part, TextPart
 from a2a.utils import new_task
 
+from app.jira import build_tickets
 from app.report_data import cluster_by_id, load_report, recommendation_for
-from app.ui_builder import build_detail_command, build_overview_command
+from app.ui_builder import build_detail_command, build_overview_command, build_tickets_command
 
 A2UI_MIMETYPE = "application/json+a2ui"
+_TICKET_KEYWORDS = ("ticket", "jira", "remediat", "create issue", "how do i fix", "how to fix")
 
 
 def _parts(text: str, ui_messages: list) -> list:
@@ -42,6 +44,18 @@ def _incoming_action(context) -> dict | None:
             if isinstance(act, dict) and act.get("name"):
                 return act
     return None
+
+
+def _incoming_text(context) -> str:
+    """Concatenate any text parts from the inbound message (the user's utterance)."""
+    msg = getattr(context, "message", None)
+    out = []
+    for part in getattr(msg, "parts", None) or []:
+        root = getattr(part, "root", part)
+        t = getattr(root, "text", None)
+        if t:
+            out.append(str(t))
+    return " ".join(out).lower()
 
 
 def _ctx_value(action: dict, key: str) -> str | None:
@@ -91,20 +105,37 @@ class FlywheelReportExecutor(AgentExecutor):
 
         report = load_report()
         action = _incoming_action(context)
+        name = action.get("name") if action else None
         cluster_id = _ctx_value(action, "cluster_id") if action else None
+        text = _incoming_text(context)
+        wants_tickets = name == "tickets" or any(k in text for k in _TICKET_KEYWORDS)
 
-        if action and action.get("name") == "drilldown" and cluster_id:
+        if name == "drilldown" and cluster_id:
             commands = build_detail_command(report, cluster_id)
             c = cluster_by_id(report, cluster_id) or {}
             rec = recommendation_for(report, cluster_id) or {}
             summary = (
                 f"{cluster_id} — {c.get('title', '')} ({c.get('frequency', 0)}× occurrences, "
                 f"{c.get('category', '')}). Root cause: {c.get('root_cause', '')} "
-                f"Recommended fix: {rec.get('title', '')} [{rec.get('action_type', '')}]."
+                f"Recommended fix: {rec.get('title', '')} [{rec.get('action_type', '')}]. "
+                "The copy/pasteable Jira ticket is included below."
+            )
+        elif wants_tickets:
+            commands = build_tickets_command(report)
+            tix = build_tickets(report)
+            summary = (
+                f"Generated {len(tix)} Jira remediation tickets (one per failure cluster) to improve "
+                "geap-tour-coordinator. Each ticket has root cause, evidence, remediation, and "
+                "acceptance criteria — copy/paste below, or import from /tickets.json (REST) or "
+                "/tickets.csv."
             )
         else:
             commands = build_overview_command(report)
-            summary = _summary(report)
+            summary = (
+                _summary(report)
+                + " Remediation + Jira tickets are shown per cluster below; ask me to "
+                "“create Jira tickets” for the full import-ready set."
+            )
 
         task = context.current_task
         if not task:
