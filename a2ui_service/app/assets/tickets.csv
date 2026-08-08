@@ -24,7 +24,7 @@ h3. Acceptance criteria
 - The 'Tool Service Timeout / Retry Loop' failure mode no longer appears for geap-tour-coordinator.
 - The relevant geap_tour rubric pass-rate improves above 0.70 for affected traces.
 
-_Filed by the BQ Flywheel Agent · target component: geap-tour-coordinator._"
+_Filed by the BQ Flywheel Agent · target component: geap-tour-coordinator · Jira instance https://jwortz.atlassian.net via GE connector jira-federated_1782320633397._"
 [BQ Flywheel] Constrain Tool Parameters to Prevent Hallucinated Arguments (Hallucinated Tool Arguments),Bug,High,geap-tour-coordinator,quality-flywheel geap hallucination hallucination-of-action fc-02,"h3. Root cause
 Tool 'search_logs' failed: InvalidArgument: 'deep_regex_scan' is not a valid parameter.
 
@@ -50,7 +50,7 @@ h3. Acceptance criteria
 - The 'Hallucinated Arguments' failure mode no longer appears for geap-tour-coordinator.
 - The relevant geap_tour rubric pass-rate improves above 0.70 for affected traces.
 
-_Filed by the BQ Flywheel Agent · target component: geap-tour-coordinator._"
+_Filed by the BQ Flywheel Agent · target component: geap-tour-coordinator · Jira instance https://jwortz.atlassian.net via GE connector jira-federated_1782320633397._"
 [BQ Flywheel] Fix Tool Argument Schema Handling (Tool Parameter Schema Violation),Bug,High,geap-tour-coordinator,quality-flywheel geap tool-calling tool-failure fc-03,"h3. Root cause
 Tool 'execute_bq_query' failed: SyntaxError: Unquoted column identifier with hyphen revenue-usd
 
@@ -77,7 +77,7 @@ h3. Acceptance criteria
 - The 'Schema Mismatch' failure mode no longer appears for geap-tour-coordinator.
 - The relevant geap_tour rubric pass-rate improves above 0.70 for affected traces.
 
-_Filed by the BQ Flywheel Agent · target component: geap-tour-coordinator._"
+_Filed by the BQ Flywheel Agent · target component: geap-tour-coordinator · Jira instance https://jwortz.atlassian.net via GE connector jira-federated_1782320633397._"
 [BQ Flywheel] Add Grounding Rule for Goal Completion (Reasoning Grounding & Goal Completion Violation),Bug,Medium,geap-tour-coordinator,quality-flywheel geap tool-output-handling grounding-violation fc-04,"h3. Root cause
 Agent response did not satisfy complete query intent or failed grounding checks.
 
@@ -99,4 +99,4 @@ h3. Acceptance criteria
 - The 'Hallucination' failure mode no longer appears for geap-tour-coordinator.
 - The relevant geap_tour rubric pass-rate improves above 0.70 for affected traces.
 
-_Filed by the BQ Flywheel Agent · target component: geap-tour-coordinator._"
+_Filed by the BQ Flywheel Agent · target component: geap-tour-coordinator · Jira instance https://jwortz.atlassian.net via GE connector jira-federated_1782320633397._"

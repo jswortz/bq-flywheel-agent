@@ -14,11 +14,16 @@ from __future__ import annotations
 import csv
 import io
 import json
+import os
 import re
 
 from app.report_data import cluster_trace_details, recommendation_for
 
-DEFAULT_PROJECT_KEY = "GEAP"
+# Interface with the GE "jira-federated" connector: same Jira instance it federates, so filed
+# issues are indexed by the connector and reachable via its create_issue/update_issue actions.
+JIRA_INSTANCE_URL = os.environ.get("JIRA_INSTANCE_URL", "https://jwortz.atlassian.net").rstrip("/")
+JIRA_CONNECTOR = "jira-federated_1782320633397"
+DEFAULT_PROJECT_KEY = os.environ.get("JIRA_PROJECT_KEY", "GEAP")
 TARGET_COMPONENT = "geap-tour-coordinator"
 
 # GEAP category → Jira priority (frequency also bumps priority; see _priority).
@@ -128,7 +133,8 @@ def _description_md(cluster, rec, evidence, steps, acceptance, total, degraded, 
         f"h3. Evidence (exemplar traces)\n{ev_lines}\n\n"
         f"h3. Remediation ({rec.get('action_type', '')})\n{{code}}\n{steps}\n{{code}}\n\n"
         f"h3. Acceptance criteria\n{ac_lines}\n\n"
-        f"_Filed by the BQ Flywheel Agent · target component: {TARGET_COMPONENT}._"
+        f"_Filed by the BQ Flywheel Agent · target component: {TARGET_COMPONENT} · "
+        f"Jira instance {JIRA_INSTANCE_URL} via GE connector {JIRA_CONNECTOR}._"
     )
 
 

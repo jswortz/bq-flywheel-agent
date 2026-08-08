@@ -356,14 +356,65 @@ def build_tickets_command(report: dict | None = None) -> List[dict]:
         cid = t["cluster_id"]
         comps.append(_text(f"tk-{cid}", ticket_text(t), "body"))
         root.append(f"tk-{cid}")
+    # File-in-Jira (connector) button — creates the issues in the connector's Jira instance.
+    comps.append(
+        {
+            "id": "file-btn",
+            "component": {"Button": {"child": "lbl-file", "primary": True, "action": {"name": "file_jira"}}},
+        }
+    )
+    comps.append(_text("lbl-file", "🚀 File all tickets in Jira (via connector)", "body"))
+    root.append("file-btn")
     comps.append(
         {
             "id": "ov-btn",
-            "component": {"Button": {"child": "lbl-ov", "primary": True, "action": {"name": "overview"}}},
+            "component": {"Button": {"child": "lbl-ov", "primary": False, "action": {"name": "overview"}}},
         }
     )
     comps.append(_text("lbl-ov", "← Back to cluster overview", "body"))
     root.append("ov-btn")
+    return _surface(comps, root)
+
+
+def build_file_result_command(results: list[dict]) -> List[dict]:
+    """Show the outcome of filing tickets in Jira via the connector."""
+    from app.jira_connector import CONNECTOR, JIRA_INSTANCE_URL, is_configured
+
+    created = [r for r in results if r.get("ok")]
+    header = (
+        f"🚀 Filed {len(created)}/{len(results)} tickets in Jira ({JIRA_INSTANCE_URL}, connector "
+        f"{CONNECTOR})."
+        if is_configured()
+        else "⚙️ Dry run — Jira credentials not configured on the service."
+    )
+    comps: list[dict] = [_text("f-hdr", header, "heading")]
+    root = ["f-hdr"]
+    for i, r in enumerate(results):
+        if r.get("ok"):
+            line = f"✅ {r.get('cluster_id')} → {r.get('key')}  {r.get('url')}"
+        else:
+            line = f"• {r.get('cluster_id')} — {r.get('status')}: {r.get('reason', '')}"
+        comps.append(_text(f"f-{i}", line, "body"))
+        root.append(f"f-{i}")
+    if not is_configured():
+        comps.append(
+            _text(
+                "f-help",
+                "To enable filing: set JIRA_EMAIL, JIRA_API_TOKEN (Atlassian API token) and "
+                "JIRA_PROJECT_KEY on the Cloud Run service. Tickets remain import-ready at "
+                f"{_tickets_json_url()} / {_tickets_csv_url()}.",
+                "body",
+            )
+        )
+        root.append("f-help")
+    comps.append(
+        {
+            "id": "ov-btn2",
+            "component": {"Button": {"child": "lbl-ov2", "primary": True, "action": {"name": "overview"}}},
+        }
+    )
+    comps.append(_text("lbl-ov2", "← Back to overview", "body"))
+    root.append("ov-btn2")
     return _surface(comps, root)
 
 

@@ -13,11 +13,18 @@ from a2a.types import DataPart, Part, TextPart
 from a2a.utils import new_task
 
 from app.jira import build_tickets
+from app.jira_connector import file_all
 from app.report_data import cluster_by_id, load_report, recommendation_for
-from app.ui_builder import build_detail_command, build_overview_command, build_tickets_command
+from app.ui_builder import (
+    build_detail_command,
+    build_file_result_command,
+    build_overview_command,
+    build_tickets_command,
+)
 
 A2UI_MIMETYPE = "application/json+a2ui"
 _TICKET_KEYWORDS = ("ticket", "jira", "remediat", "create issue", "how do i fix", "how to fix")
+_FILE_KEYWORDS = ("file ", "file them", "file these", "file the", "submit", "push to jira", "open in jira")
 
 
 def _parts(text: str, ui_messages: list) -> list:
@@ -108,6 +115,7 @@ class FlywheelReportExecutor(AgentExecutor):
         name = action.get("name") if action else None
         cluster_id = _ctx_value(action, "cluster_id") if action else None
         text = _incoming_text(context)
+        wants_file = name == "file_jira" or any(k in text for k in _FILE_KEYWORDS)
         wants_tickets = name == "tickets" or any(k in text for k in _TICKET_KEYWORDS)
 
         if name == "drilldown" and cluster_id:
@@ -119,6 +127,17 @@ class FlywheelReportExecutor(AgentExecutor):
                 f"{c.get('category', '')}). Root cause: {c.get('root_cause', '')} "
                 f"Recommended fix: {rec.get('title', '')} [{rec.get('action_type', '')}]. "
                 "The copy/pasteable Jira ticket is included below."
+            )
+        elif wants_file:
+            results = file_all(report)
+            commands = build_file_result_command(results)
+            created = sum(1 for r in results if r.get("ok"))
+            summary = (
+                f"Filed {created}/{len(results)} Jira issues via the jira-federated connector "
+                "(jwortz.atlassian.net)."
+                if created
+                else "Dry run: Jira credentials aren't configured on the service yet, so no issues "
+                "were created. The import-ready tickets are available at /tickets.json and /tickets.csv."
             )
         elif wants_tickets:
             commands = build_tickets_command(report)
