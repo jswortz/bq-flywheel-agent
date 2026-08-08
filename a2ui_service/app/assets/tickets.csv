@@ -1,0 +1,102 @@
+Summary,Issue Type,Priority,Component,Labels,Description
+[BQ Flywheel] Add Retry Backoff & Circuit Breaker for Tool Timeouts (Infinite Reasoning Loop & Tool Retry),Bug,High,geap-tour-coordinator,quality-flywheel geap tool-quality tool-failure fc-01,"h3. Root cause
+Tool 'get_dataproc_job_status' failed: 504 Gateway Timeout: Cluster unavailable
+
+h3. Impact
+4x occurrences · category *Tool Quality* · loss pattern *Tool Failure*. Part of 13/13 degraded traces (cohort avg composite 0.279).
+
+h3. Evidence (exemplar traces)
+- tr-gen-loop-2816dbb2 — composite 0.015 — tool get_dataproc_job_status — 504 Gateway Timeout: Cluster unavailable
+- tr-gen-loop-6eb74fb1 — composite 0.015 — tool get_dataproc_job_status — 504 Gateway Timeout: Cluster unavailable
+- tr-live-fail-loop-103 — composite 0.150 — tool check_dag_status — 503 Service Unavailable: Timeout contacting Airflow webserver
+- tr-gen-loop-5353c5e6 — composite 0.015 — tool get_dataproc_job_status — 504 Gateway Timeout: Cluster unavailable
+
+h3. Remediation (FALLBACK_RULE)
+{code}
+### Fallback Rule
+- On tool timeout/5xx (e.g. 503/504), retry at most once with exponential backoff.
+- Do NOT re-issue the identical call repeatedly; trip a circuit breaker after 2 fails.
+- Surface a clear degraded-service message to the user instead of looping.
+{code}
+
+h3. Acceptance criteria
+- Re-running the flywheel over new coordinator traffic eliminates cluster FC-01 (or reduces its frequency below 4).
+- The 'Tool Service Timeout / Retry Loop' failure mode no longer appears for geap-tour-coordinator.
+- The relevant geap_tour rubric pass-rate improves above 0.70 for affected traces.
+
+_Filed by the BQ Flywheel Agent · target component: geap-tour-coordinator._"
+[BQ Flywheel] Constrain Tool Parameters to Prevent Hallucinated Arguments (Hallucinated Tool Arguments),Bug,High,geap-tour-coordinator,quality-flywheel geap hallucination hallucination-of-action fc-02,"h3. Root cause
+Tool 'search_logs' failed: InvalidArgument: 'deep_regex_scan' is not a valid parameter.
+
+h3. Impact
+4x occurrences · category *Hallucination* · loss pattern *Hallucination of Action*. Part of 13/13 degraded traces (cohort avg composite 0.279).
+
+h3. Evidence (exemplar traces)
+- tr-gen-hallucinate-e46d0a2d — composite 0.350 — tool search_logs — InvalidArgument: 'deep_regex_scan' is not a valid parameter.
+- tr-live-fail-hallucinate-102 — composite 0.350 — tool fetch_customer_feedback — InvalidArgument: Unknown parameter segment_filter_override
+- tr-gen-hallucinate-bda615b6 — composite 0.350 — tool search_logs — InvalidArgument: 'deep_regex_scan' is not a valid parameter.
+- tr-gen-hallucinate-76bf43de — composite 0.350 — tool search_logs — InvalidArgument: 'deep_regex_scan' is not a valid parameter.
+
+h3. Remediation (PROMPT_REFINEMENT)
+{code}
+### System Instruction Addition
+- Call each tool with ONLY the parameters documented in its schema.
+- Never invent parameters (e.g. `deep_regex_scan`, `segment_filter_override`).
+- If a capability is unavailable, tell the user instead of guessing an argument.
+{code}
+
+h3. Acceptance criteria
+- Re-running the flywheel over new coordinator traffic eliminates cluster FC-02 (or reduces its frequency below 4).
+- The 'Hallucinated Arguments' failure mode no longer appears for geap-tour-coordinator.
+- The relevant geap_tour rubric pass-rate improves above 0.70 for affected traces.
+
+_Filed by the BQ Flywheel Agent · target component: geap-tour-coordinator._"
+[BQ Flywheel] Fix Tool Argument Schema Handling (Tool Parameter Schema Violation),Bug,High,geap-tour-coordinator,quality-flywheel geap tool-calling tool-failure fc-03,"h3. Root cause
+Tool 'execute_bq_query' failed: SyntaxError: Unquoted column identifier with hyphen revenue-usd
+
+h3. Impact
+4x occurrences · category *Tool Calling* · loss pattern *Tool Failure*. Part of 13/13 degraded traces (cohort avg composite 0.279).
+
+h3. Evidence (exemplar traces)
+- tr-live-fail-schema-101 — composite 0.380 — tool execute_bq_query — SyntaxError: Unquoted column identifier with hyphen revenue-usd
+- tr-gen-schema-9e1e4738 — composite 0.380 — tool execute_bq_query — SyntaxError: Unquoted column name 'total-user-count'
+- tr-gen-schema-7e72d6b0 — composite 0.380 — tool execute_bq_query — SyntaxError: Unquoted column name 'total-user-count'
+- tr-gen-schema-012332c2 — composite 0.395 — tool execute_bq_query — SyntaxError: Unquoted column name 'total-user-count'
+
+h3. Remediation (TOOL_SCHEMA_PATCH)
+{code}
+# Coordinator tool: quote/escape special-character identifiers before calling
+@tool
+def execute_bq_query(query: str) -> str:
+    """"""Execute BigQuery SQL. Quote column identifiers containing hyphens or
+    reserved words with backticks, e.g. `revenue-usd`.""""""
+{code}
+
+h3. Acceptance criteria
+- Re-running the flywheel over new coordinator traffic eliminates cluster FC-03 (or reduces its frequency below 4).
+- The 'Schema Mismatch' failure mode no longer appears for geap-tour-coordinator.
+- The relevant geap_tour rubric pass-rate improves above 0.70 for affected traces.
+
+_Filed by the BQ Flywheel Agent · target component: geap-tour-coordinator._"
+[BQ Flywheel] Add Grounding Rule for Goal Completion (Reasoning Grounding & Goal Completion Violation),Bug,Medium,geap-tour-coordinator,quality-flywheel geap tool-output-handling grounding-violation fc-04,"h3. Root cause
+Agent response did not satisfy complete query intent or failed grounding checks.
+
+h3. Impact
+1x occurrences · category *Tool Output Handling* · loss pattern *Grounding Violation*. Part of 13/13 degraded traces (cohort avg composite 0.279).
+
+h3. Evidence (exemplar traces)
+- tr-live-001 — composite 0.500
+
+h3. Remediation (FALLBACK_RULE)
+{code}
+### Grounding Rule
+Derive the final response strictly from tool outputs and user context.
+If required data is missing, state assumptions rather than fabricating facts.
+{code}
+
+h3. Acceptance criteria
+- Re-running the flywheel over new coordinator traffic eliminates cluster FC-04 (or reduces its frequency below 1).
+- The 'Hallucination' failure mode no longer appears for geap-tour-coordinator.
+- The relevant geap_tour rubric pass-rate improves above 0.70 for affected traces.
+
+_Filed by the BQ Flywheel Agent · target component: geap-tour-coordinator._"
