@@ -1,44 +1,32 @@
 # BQ Flywheel Agent — Architecture
 
-Diagrams for the BQ Flywheel Agent and the closed-loop quality flywheel it runs on the
-Gemini Enterprise Agent Platform (GEAP). All diagrams are Mermaid (render on GitHub).
-See [`README.md`](./README.md) for deploy commands.
+Diagrams for the BQ Flywheel Agent's analyze → remediate flow on the Gemini Enterprise Agent
+Platform (GEAP). All diagrams are Mermaid (render on GitHub). See [`README.md`](./README.md) for
+deploy commands.
 
 ---
 
-## 1. Closed-loop quality flywheel (end-to-end)
+## 1. Analyze → remediate (end-to-end)
 
 ```mermaid
 flowchart LR
-    subgraph SIM["1. Simulate"]
-        USIM["ADK User Simulation<br/>generate_conversation_scenarios<br/>+ adversarial prompts"]
+    subgraph BQ["1. Telemetry (BigQuery)"]
+        T1[("geap_telemetry.otel_spans_v1<br/>geap-tour-coordinator OTel span-tree")]
     end
-    subgraph COORD["2. Coordinator (Agent Engine)"]
-        CO["geap-tour-coordinator<br/>travel / expense + MCP tools"]
-    end
-    subgraph BQ["3. Telemetry (BigQuery)"]
-        T1[("geap_telemetry.otel_spans_v1<br/>OTel span-tree")]
-        T2[("geap_workshop_logs<br/>gen_ai_*_operation_details")]
-    end
-    subgraph FLY["4. BQ Flywheel Agent"]
+    subgraph FLY["2. BQ Flywheel Agent"]
         AN["Pipeline (offline CLI/cron)<br/>Ingest → Parse → Evaluate<br/>→ Cluster → Report snapshot"]
         GEAG["ADK agent in Gemini Enterprise<br/>(Agent Runtime, text/markdown)"]
     end
-    subgraph OPT["5. Remediate"]
+    subgraph OPT["3. Remediate"]
         REC["Coordinator config patches<br/>(prompt / tool / fallback)"]
         JIRA["Copy/paste Jira prompts →<br/>GE session w/ jira-federated connector"]
     end
 
-    USIM -->|"stream_query"| CO
-    CO -->|"OTel traces"| T2
-    CO -->|"purpose-built PRD cohort"| T1
-    T2 -.->|"ETL normalize"| T1
     T1 --> AN
     AN -->|"report snapshot"| GEAG
     GEAG --> REC
     GEAG --> JIRA
-    REC -.->|"apply + redeploy"| CO
-    JIRA -.->|"create_issue"| CO
+    JIRA -.->|"create_issue"| J[("Jira")]
 ```
 
 ---
@@ -97,7 +85,6 @@ flowchart TB
     end
     subgraph DATA["BigQuery + MCP (Cloud Run)"]
         OTEL[("geap_telemetry.otel_spans_v1")]
-        LOGS[("geap_workshop_logs.gen_ai_*")]
         MCP["search / booking / expense<br/>MCP servers"]
     end
 
@@ -108,8 +95,8 @@ flowchart TB
     PIPE -->|"read traces"| OTEL
     PIPE -->|"Gemini judge (temp 0)"| JUDGE["gemini-2.5-pro"]
     PIPE -->|"regenerate"| SNAP
+    RE2 -->|"OTel export"| OTEL
     RE2 --> MCP
-    RE2 -->|"OTel export"| LOGS
 ```
 
 ---

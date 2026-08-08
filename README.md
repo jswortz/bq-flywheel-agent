@@ -84,37 +84,36 @@ flowchart TB
 
 ---
 
-## Closed-Loop Architecture
+## How It Works — analyze → remediate
 
-The agent operates as a **continuous quality flywheel**: the `geap-tour` coordinator emits OTel
-spans → the flywheel ingests, evaluates, and clusters failures → per-cluster coordinator patches
-and copy/paste Jira prompts flow back out, surfaced inside Gemini Enterprise.
+The BQ Flywheel Agent analyzes the `geap-tour` coordinator's existing OpenTelemetry traces in
+BigQuery, clusters the failures, and — inside Gemini Enterprise — surfaces the report and emits
+per-cluster remediation: a coordinator config patch plus a copy/paste-ready Jira-creation prompt.
 
 ```mermaid
 flowchart LR
-    subgraph GE["🏢 Gemini Enterprise Agent Platform"]
-        Coord["🤖 geap-tour<br/>ADK Coordinator Agent"]
+    subgraph GCP["☁️ Google Cloud"]
+        BQ[("📊 BigQuery otel_spans_v1<br/>geap-tour coordinator traces")]
+        Pipe["5-Stage Pipeline<br/>(CLI / cron, offline)"]
+        Gemini["✨ Gemini judge / loss analysis"]
+    end
+
+    subgraph GE["🏢 Gemini Enterprise"]
         FW["♻️ BQ Flywheel Agent<br/>(ADK · Agent Runtime)"]
         Jira["🎫 GE session w/<br/>jira-federated connector"]
     end
 
-    subgraph GCP["☁️ Google Cloud"]
-        BQ[("📊 BigQuery<br/>otel_spans_v1")]
-        Gemini["✨ Gemini 2.5 Pro<br/>LLM-as-a-Judge"]
-        Pipe["5-Stage Pipeline<br/>(CLI / cron, offline)"]
-    end
+    Ops["👤 Operator → geap-tour-coordinator"]
 
-    Coord -- "1 stream OTel spans" --> BQ
-    BQ -- "2 query historic traces" --> Pipe
-    Pipe <-- "3 score trajectories" --> Gemini
-    Pipe -- "4 report snapshot" --> FW
-    FW -- "5 text report + config patches" --> Coord
-    FW -- "6 copy/paste Jira prompts" --> Jira
+    BQ -- "1 query historic traces" --> Pipe
+    Pipe <-- "2 score + cluster" --> Gemini
+    Pipe -- "3 report snapshot" --> FW
+    FW -- "4 failure report + coordinator config patches" --> Ops
+    FW -- "5 copy/paste Jira prompts" --> Jira
 
     classDef ge fill:#e8f0fe,stroke:#1a73e8,color:#202124;
     classDef gcp fill:#e6f4ea,stroke:#137333,color:#202124;
-    classDef fw fill:#fef7e0,stroke:#f29900,color:#202124;
-    class Coord,FW,Jira ge;
+    class FW,Jira,Ops ge;
     class BQ,Gemini,Pipe gcp;
 ```
 
@@ -379,7 +378,7 @@ for ev in e.async_stream_query(message="show the report", user_id="demo"):
 
 * [PRODUCT_DESIGN_DOC.md](./PRODUCT_DESIGN_DOC.md) — Product Design Document & Architecture Specification.
 * [docs/DEMO.md](./docs/DEMO.md) — Executive demo walkthrough with live Gemini Enterprise screenshots.
-* [ARCHITECTURE.md](./ARCHITECTURE.md) — Architecture diagrams (pipeline, closed loop, deployment topology, failure taxonomy).
+* [ARCHITECTURE.md](./ARCHITECTURE.md) — Architecture diagrams (analyze→remediate flow, pipeline, deployment topology, failure taxonomy).
 * [flywheel_evaluation_report.md](./flywheel_evaluation_report.md) — Latest failure-cluster report generated from real BigQuery OTel traces.
 
 ---

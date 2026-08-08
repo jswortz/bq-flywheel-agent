@@ -20,7 +20,7 @@ Without automated feedback mechanisms:
 * Root cause analysis across high-volume trace datasets is slow and fragmented.
 
 ### 1.2 Vision & Core Objective
-The **BQ Flywheel Agent** is an autonomous evaluation and optimization agent deployed directly on **GEAP Agent Runtime**. It operates as a continuous quality flywheel that:
+The **BQ Flywheel Agent** is an autonomous evaluation and optimization agent deployed on **GEAP Agent Runtime**. It runs an automated **analyze → remediate** pipeline that:
 1. Ingests historical OTel execution traces from BigQuery exported by the [`geap-tour`](https://github.com/jswortz/geap-tour) coordinator agent.
 2. Evaluates execution trajectories against custom telemetry metrics and rubrics modeled after the [`geap-tour`](https://github.com/jswortz/geap-tour) evaluation notebook standard.
 3. Groups failing or degraded traces into semantic **Failure Clusters** in alignment with [GEAP Evaluation & Failure Cluster Specifications](https://docs.cloud.google.com/gemini-enterprise-agent-platform/optimize/evaluation/view-results).

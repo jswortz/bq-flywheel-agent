@@ -24,7 +24,7 @@ into a GE session with the Jira connector.
 ![jira-federated connector](screenshots/ge_jira_connector.png)
 
 ## Flow / narrative
-1. Simulate traffic → coordinator emits OTel traces → BigQuery.
+1. The `geap-tour` coordinator's OTel traces land in BigQuery (`geap_telemetry.otel_spans_v1`).
 2. **BQ Flywheel Agent** (Agent Runtime, in GE) clusters the failures — via the managed GEAP
    **Automatic Loss Analysis** API (`client.evals.generate_loss_clusters`) — and emits, per
    cluster, a **coordinator config patch** (apply to `geap-tour-coordinator`) and a **copy/paste
