@@ -174,6 +174,23 @@ class FlywheelReporter:
         lines.append("")
         return lines
 
+    def _render_loss_analysis(self, cluster: FailureCluster) -> list[str]:
+        """Render the full managed GEAP Automatic Loss Analysis detail for a cluster, if present."""
+        la = cluster.loss_analysis
+        if not la:
+            return []
+        lines = [
+            "  **GEAP Automatic Loss Analysis** "
+            f"(`{la.get('l1_category', '')}` → `{la.get('l2_category', '')}`):",
+            f"  > {la.get('description', '')}",
+        ]
+        for ex in la.get("examples", []):
+            for fr in ex.get("failed_rubrics", []):
+                rubric = fr.get("rubric", "") or fr.get("rubric_id", "")
+                lines.append(f"  - _{rubric}_ — {fr.get('classification_rationale', '')}")
+        lines.append("")
+        return lines
+
     def render_markdown(self, report: FlywheelReport) -> str:
         """Renders the FlywheelReport into GitHub Flavored Markdown format."""
         health = "🟢 HEALTHY" if report.degraded_traces_count == 0 else "⚠️ ACTION REQUIRED"
@@ -224,6 +241,7 @@ class FlywheelReporter:
                         "",
                     ]
                 )
+                md_lines.extend(self._render_loss_analysis(cluster))
 
         md_lines.extend(
             [

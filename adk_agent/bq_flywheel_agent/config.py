@@ -9,7 +9,7 @@ class Settings:
     """Application settings loaded from environment variables or defaults."""
 
     geap_instance_id: str = field(
-        default_factory=lambda: os.getenv("GEAP_INSTANCE_ID", "gemini-enterprise-1763490144996")
+        default_factory=lambda: os.getenv("GEAP_INSTANCE_ID", "your-geap-instance-id")
     )
     gcp_project_id: str = field(
         default_factory=lambda: os.getenv(

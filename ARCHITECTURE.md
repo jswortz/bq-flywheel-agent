@@ -2,7 +2,7 @@
 
 Diagrams for the BQ Flywheel Agent and the closed-loop quality flywheel it runs on the
 Gemini Enterprise Agent Platform (GEAP). All diagrams are Mermaid (render on GitHub).
-See [`CLOSED_LOOP.md`](./CLOSED_LOOP.md) for deployed resource IDs and commands.
+See [`README.md`](./README.md) for deploy commands.
 
 ---
 
@@ -32,7 +32,7 @@ flowchart LR
     USIM -->|"stream_query"| CO
     CO -->|"OTel traces"| T2
     CO -->|"purpose-built PRD cohort"| T1
-    T2 -.->|"ETL normalize<br/>etl_coordinator_traces.py"| T1
+    T2 -.->|"ETL normalize"| T1
     T1 --> AN
     AN -->|"report snapshot"| GEAG
     GEAG --> REC
@@ -84,13 +84,13 @@ flowchart TD
 
 ```mermaid
 flowchart TB
-    subgraph GE["Gemini Enterprise App<br/>gemini-enterprise-17634901_1763490144996"]
-        GA1["BQ Flywheel Agent<br/>agent 8002525091202764379"]
-        GA2["coordinator_agent<br/>agent 3686131016255017939"]
+    subgraph GE["Gemini Enterprise App<br/><GE_APP_ID>"]
+        GA1["BQ Flywheel Agent<br/>agent <GE_AGENT_ID>"]
+        GA2["coordinator_agent<br/>agent <COORDINATOR_GE_AGENT_ID>"]
     end
     subgraph AR["Vertex AI Agent Runtime (us-central1)"]
-        RE1["bq-flywheel-ge (ADK)<br/>reasoningEngines/1891944501321138176<br/>SA: bq-flywheel-runtime (least-priv)"]
-        RE2["coordinator_agent<br/>reasoningEngines/5895016748914049024"]
+        RE1["bq-flywheel-ge (ADK)<br/>reasoningEngines/<REASONING_ENGINE_ID><br/>SA: bq-flywheel-runtime (least-priv)"]
+        RE2["coordinator_agent<br/>reasoningEngines/<COORDINATOR_REASONING_ENGINE_ID>"]
     end
     subgraph OFF["Offline pipeline (CLI / cron)"]
         PIPE["bq-flywheel run<br/>ingest → … → report snapshot"]

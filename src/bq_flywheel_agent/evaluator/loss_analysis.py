@@ -259,23 +259,56 @@ def _load_cached(path: Path) -> list[FailureCluster] | None:
         return None
 
 
+def _echoed_trace_id(echoed: Any, known_ids: set[str]) -> str:
+    """Find the known degraded trace id embedded in an example's echoed evaluation_result dict."""
+    if not echoed:
+        return ""
+    hay = json.dumps(echoed, default=str)
+    return next((tid for tid in known_ids if tid in hay), "")
+
+
 def _exemplar_ids(examples: list[Any], known_ids: set[str]) -> list[str]:
     """Recover exemplar trace ids. Inline (non-persisted) results have no evaluation_item resource
     name, so also scan the echoed evaluation_result dict for any known degraded trace id."""
     ids: list[str] = []
     for ex in examples:
         rid = (getattr(ex, "evaluation_item", "") or "").split("/")[-1]
+        if not rid:
+            rid = _echoed_trace_id(getattr(ex, "evaluation_result", None), known_ids)
         if rid and rid not in ids:
             ids.append(rid)
-            continue
-        echoed = getattr(ex, "evaluation_result", None)
-        if echoed:
-            hay = json.dumps(echoed, default=str)
-            for tid in known_ids:
-                if tid in hay and tid not in ids:
-                    ids.append(tid)
-                    break
     return ids
+
+
+def _loss_analysis_detail(lc: Any, entry: Any, known_ids: set[str]) -> dict[str, Any]:
+    """Serialize the FULL native LossCluster detail for export to Gemini Enterprise: source cluster
+    id, l1/l2/description, item_count, and per-example failed rubrics + rationales."""
+    examples: list[dict[str, Any]] = []
+    for ex in getattr(lc, "examples", []) or []:
+        echoed = getattr(ex, "evaluation_result", None) or {}
+        rubric_desc = (echoed.get("rubric_descriptions") if isinstance(echoed, dict) else {}) or {}
+        failed = [
+            {
+                "rubric_id": getattr(fr, "rubric_id", ""),
+                "classification_rationale": getattr(fr, "classification_rationale", ""),
+                "rubric": rubric_desc.get(getattr(fr, "rubric_id", ""), ""),
+            }
+            for fr in getattr(ex, "failed_rubrics", []) or []
+        ]
+        examples.append(
+            {
+                "trace_id": _echoed_trace_id(echoed, known_ids),
+                "failed_rubrics": failed,
+            }
+        )
+    return {
+        "source_cluster_id": getattr(lc, "cluster_id", ""),
+        "l1_category": getattr(entry, "l1_category", "") if entry else "",
+        "l2_category": getattr(entry, "l2_category", "") if entry else "",
+        "description": getattr(entry, "description", "") if entry else "",
+        "item_count": getattr(lc, "item_count", 0),
+        "examples": examples,
+    }
 
 
 def generate_failure_clusters(
@@ -366,12 +399,13 @@ def generate_failure_clusters(
                 cluster_id=f"FC-{i:02d}",
                 category=category,
                 title=title,
-                root_cause=(rationale or description or f"{l1}: {l2}").strip(),
+                root_cause=(description or rationale or f"{l1}: {l2}").strip(),
                 frequency=getattr(lc, "item_count", len(exemplar_ids)) or len(exemplar_ids),
                 exemplar_trace_ids=exemplar_ids,
-                failure_mode=l2 or title,
+                failure_mode=l2 or title,  # the API's native L2 loss pattern, verbatim
                 loss_pattern=loss_pattern,
                 taxonomy=TAXONOMY_ID,
+                loss_analysis=_loss_analysis_detail(lc, entry, degraded_ids),
             )
         )
 

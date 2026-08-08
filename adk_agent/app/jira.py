@@ -1,8 +1,7 @@
 """Build remediation tickets + copy/paste GE-session creation prompts from the failure report.
 
 One ticket per failure cluster, aimed at improving the geap-tour-coordinator. Produces:
-  - rich ticket dicts (summary, priority, labels, component, root cause, remediation config),
-  - copy/pasteable ticket text, and
+  - rich ticket dicts (summary, priority, labels, component, root cause, remediation config), and
   - ``ge_creation_prompt`` — a ready-to-paste instruction for ANOTHER Gemini Enterprise session
     (one with the jira-federated connector) to create the Jira issue.
 
@@ -18,8 +17,8 @@ from app.report_data import cluster_trace_details, recommendation_for
 
 # Interface with the GE "jira-federated" connector: same Jira instance it federates, so filed
 # issues are indexed by the connector and reachable via its create_issue/update_issue actions.
-JIRA_INSTANCE_URL = os.environ.get("JIRA_INSTANCE_URL", "https://jwortz.atlassian.net").rstrip("/")
-JIRA_CONNECTOR = "jira-federated_1782320633397"
+JIRA_INSTANCE_URL = os.environ.get("JIRA_INSTANCE_URL", "https://your-org.atlassian.net").rstrip("/")
+JIRA_CONNECTOR = os.environ.get("JIRA_CONNECTOR", "jira-federated")
 DEFAULT_PROJECT_KEY = os.environ.get("JIRA_PROJECT_KEY", "GEAP")
 TARGET_COMPONENT = "geap-tour-coordinator"
 
@@ -47,7 +46,9 @@ def _priority(cluster: dict) -> str:
 def _patch_steps(rec: dict) -> str:
     """Strip markdown code fences from the recommended patch for a clean block."""
     patch = rec.get("suggested_patch", "") or ""
-    return "\n".join(ln for ln in patch.splitlines() if not ln.strip().startswith("```")).strip()
+    return "\n".join(
+        ln for ln in patch.splitlines() if not ln.strip().startswith("```")
+    ).strip()
 
 
 def build_tickets(report: dict, project_key: str = DEFAULT_PROJECT_KEY) -> list[dict]:
@@ -116,7 +117,9 @@ def _fmt_composite(v) -> str:
     return f"{v:.3f}" if isinstance(v, (int, float)) else "n/a"
 
 
-def _description_md(cluster, rec, evidence, steps, acceptance, total, degraded, avg) -> str:
+def _description_md(
+    cluster, rec, evidence, steps, acceptance, total, degraded, avg
+) -> str:
     ev_lines = "\n".join(
         f"- {e['trace_id']} — composite {_fmt_composite(e['composite'])}"
         f"{(' — tool ' + str(e['tool'])) if e.get('tool') else ''}"
@@ -134,28 +137,6 @@ def _description_md(cluster, rec, evidence, steps, acceptance, total, degraded, 
         f"h3. Acceptance criteria\n{ac_lines}\n\n"
         f"_Filed by the BQ Flywheel Agent · target component: {TARGET_COMPONENT} · "
         f"Jira instance {JIRA_INSTANCE_URL} via GE connector {JIRA_CONNECTOR}._"
-    )
-
-
-def ticket_text(ticket: dict) -> str:
-    """Plain, copy/pasteable ticket block (for GE canvas + quick paste into Jira)."""
-    labels = " ".join(ticket["labels"])
-    ev = "\n".join(
-        f"    • {e['trace_id']} (composite "
-        f"{('{:.3f}'.format(e['composite'])) if e['composite'] is not None else 'n/a'})"
-        f"{(' — ' + str(e['error'])) if e.get('error') else ''}"
-        for e in ticket["evidence"]
-    )
-    ac = "\n".join(f"    • {a}" for a in ticket["acceptance_criteria"])
-    return (
-        f"[{ticket['cluster_id']}] {ticket['summary']}\n"
-        f"Type: {ticket['issue_type']} · Priority: {ticket['priority']} · "
-        f"Component: {ticket['component']}\n"
-        f"Labels: {labels}\n"
-        f"Root cause: {ticket['root_cause']}\n"
-        f"Remediation ({ticket['action_type']}):\n{ticket['remediation']}\n"
-        f"Evidence:\n{ev}\n"
-        f"Acceptance criteria:\n{ac}"
     )
 
 
@@ -211,11 +192,3 @@ def ge_creation_prompt(ticket: dict, project_key: str = DEFAULT_PROJECT_KEY) -> 
         f"  Evidence: {ev}\n"
         f"  Acceptance criteria: {ac}"
     )
-
-
-def all_creation_prompts(report: dict, project_key: str = DEFAULT_PROJECT_KEY) -> list[dict]:
-    """One copy/paste GE-session creation prompt per failure cluster."""
-    return [
-        {"cluster_id": t["cluster_id"], "prompt": ge_creation_prompt(t, project_key)}
-        for t in build_tickets(report, project_key)
-    ]

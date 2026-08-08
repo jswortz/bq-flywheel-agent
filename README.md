@@ -20,11 +20,11 @@ A single ADK agent, deployed to Agent Runtime and published to Gemini Enterprise
 
 | Resource | ID |
 | :--- | :--- |
-| Gemini Enterprise app | `…/engines/gemini-enterprise-17634901_1763490144996` |
-| **BQ Flywheel Agent** (Agent Runtime, ADK) | `reasoningEngines/1891944501321138176` |
-| BQ Flywheel Agent (Gemini Enterprise agent) | `8002525091202764379` |
-| Runtime identity (least-privilege SA) | `bq-flywheel-runtime@wortz-project-352116.iam.gserviceaccount.com` (`roles/aiplatform.user` + `roles/logging.logWriter`) |
-| Coordinator under analysis | `reasoningEngines/5895016748914049024` → GE agent `3686131016255017939` |
+| Gemini Enterprise app | `…/engines/<GE_APP_ID>` |
+| **BQ Flywheel Agent** (Agent Runtime, ADK) | `reasoningEngines/<REASONING_ENGINE_ID>` |
+| BQ Flywheel Agent (Gemini Enterprise agent) | `<GE_AGENT_ID>` |
+| Runtime identity (least-privilege SA) | `bq-flywheel-runtime@<PROJECT_ID>.iam.gserviceaccount.com` (`roles/aiplatform.user` + `roles/logging.logWriter`) |
+| Coordinator under analysis | `reasoningEngines/<COORDINATOR_REASONING_ENGINE_ID>` → GE agent `<COORDINATOR_GE_AGENT_ID>` |
 | Analysis table | `geap_telemetry.otel_spans_v1` |
 
 The agent exposes **two tools**:
@@ -42,6 +42,45 @@ tickets never disagree on cluster count or headline metrics.
 > OAuth. So it deliberately emits **copy/paste-ready** output: paste each Jira-creation prompt into
 > a connector-enabled GE session and that session's `create_issue` action files the issue. See
 > [`docs/DEMO.md`](./docs/DEMO.md).
+
+---
+
+## Agent Architecture
+
+The deployed agent ([`adk_agent/app/agent.py`](./adk_agent/app/agent.py)) is a single ADK
+`root_agent` (Gemini 2.5 Flash) with two tools. It serves a packaged report snapshot **read-only**
+— no BigQuery at request time — so it stays fast and runs under a least-privilege service account.
+(An ASCII version of this diagram lives at the top of `app/agent.py`.)
+
+```mermaid
+flowchart TB
+    User["Gemini Enterprise chat<br/>user turn: 'show the report' | 'create jira tickets'"]
+    subgraph RT["Vertex AI Agent Runtime"]
+        Root["root_agent · ADK Agent<br/>(Gemini 2.5 Flash)"]
+        T1["tool: analyze_failure_clusters"]
+        T2["tool: get_remediation_and_jira_prompts"]
+    end
+    Snap[("flywheel_report_snapshot.json<br/>served read-only")]
+    JiraSess["GE session with<br/>jira-federated connector"]
+    Jira[("Jira")]
+
+    User --> Root
+    Root --> T1 --> Snap
+    Root --> T2 --> Snap
+    T2 -. "copy/paste Jira prompt" .-> JiraSess
+    JiraSess -. "create_issue" .-> Jira
+
+    classDef ge fill:#e8f0fe,stroke:#1a73e8,color:#202124;
+    classDef data fill:#e6f4ea,stroke:#137333,color:#202124;
+    class User,Root,T1,T2,JiraSess ge;
+    class Snap,Jira data;
+```
+
+- `analyze_failure_clusters` → the GEAP failure-cluster report (clusters, counts, root causes,
+  provenance, injected-cohort caveat, and — when produced by the managed loss-analysis API — the
+  full native `loss_analysis` detail: L1/L2 categories, description, per-example failed rubrics).
+- `get_remediation_and_jira_prompts` → per cluster, a coordinator config patch + a copy/paste
+  Jira-creation prompt. Both tools read the **same** snapshot, so report and tickets never disagree.
 
 ---
 
@@ -284,12 +323,12 @@ project: `app/agent.py` exposes `root_agent` + `app`; the pipeline is vendored u
 cd adk_agent
 # Deploy to Agent Runtime under the least-privilege runtime SA (no Cloud Run)
 uv run agents-cli deploy \
-  --service-account bq-flywheel-runtime@wortz-project-352116.iam.gserviceaccount.com \
+  --service-account bq-flywheel-runtime@<PROJECT_ID>.iam.gserviceaccount.com \
   --no-confirm-project
 # Publish (or re-publish) to Gemini Enterprise as an ADK agent
 uv run agents-cli publish gemini-enterprise --registration-type adk \
-  --agent-runtime-id projects/679926387543/locations/us-central1/reasoningEngines/1891944501321138176 \
-  --gemini-enterprise-app-id projects/679926387543/locations/global/collections/default_collection/engines/gemini-enterprise-17634901_1763490144996 \
+  --agent-runtime-id projects/<PROJECT_NUMBER>/locations/us-central1/reasoningEngines/<REASONING_ENGINE_ID> \
+  --gemini-enterprise-app-id projects/<PROJECT_NUMBER>/locations/global/collections/default_collection/engines/<GE_APP_ID> \
   --display-name "BQ Flywheel Agent"
 ```
 
@@ -297,7 +336,7 @@ Verify the deployed agent (async path is the one GE uses):
 
 ```python
 from vertexai import agent_engines
-e = agent_engines.get("projects/679926387543/locations/us-central1/reasoningEngines/1891944501321138176")
+e = agent_engines.get("projects/<PROJECT_NUMBER>/locations/us-central1/reasoningEngines/<REASONING_ENGINE_ID>")
 for ev in e.async_stream_query(message="show the report", user_id="demo"):
     print(ev)
 ```
@@ -341,7 +380,6 @@ for ev in e.async_stream_query(message="show the report", user_id="demo"):
 * [PRODUCT_DESIGN_DOC.md](./PRODUCT_DESIGN_DOC.md) — Product Design Document & Architecture Specification.
 * [docs/DEMO.md](./docs/DEMO.md) — Executive demo walkthrough with live Gemini Enterprise screenshots.
 * [ARCHITECTURE.md](./ARCHITECTURE.md) — Architecture diagrams (pipeline, closed loop, deployment topology, failure taxonomy).
-* [CLOSED_LOOP.md](./CLOSED_LOOP.md) — Deployed GEAP resources + the end-to-end analyze → remediate → copy/paste-Jira loop.
 * [flywheel_evaluation_report.md](./flywheel_evaluation_report.md) — Latest failure-cluster report generated from real BigQuery OTel traces.
 
 ---
@@ -352,13 +390,10 @@ for ev in e.async_stream_query(message="show the report", user_id="demo"):
 bq-flywheel-agent/
 ├── PRODUCT_DESIGN_DOC.md          # Product Design Document
 ├── README.md                     # Project overview & setup
-├── ARCHITECTURE.md · CLOSED_LOOP.md · docs/DEMO.md
+├── ARCHITECTURE.md · docs/DEMO.md
 ├── pyproject.toml                # Build & dependency config (uv & ruff)
 ├── scripts/
-│   ├── generate_report.sh        # Repeatable real-data report entrypoint
-│   ├── run_user_simulation.py    # ADK user-sim against the coordinator
-│   ├── etl_coordinator_traces.py # gen_ai_* → otel_spans_v1 bridge
-│   └── generate_synthetic_failure_traffic.py
+│   └── generate_report.sh        # Repeatable real-data report entrypoint
 ├── src/
 │   └── bq_flywheel_agent/        # Core evaluation pipeline package
 │       ├── cli.py                # `bq-flywheel run` orchestrator

@@ -142,6 +142,10 @@ class FailureCluster(BaseModel):
     failure_mode: str = ""
     loss_pattern: str = ""
     taxonomy: str = "multi_turn_task_success_v1"
+    # Full native detail from the managed GEAP Automatic Loss Analysis API
+    # (client.evals.generate_loss_clusters): source cluster id, l1/l2 categories, description, and
+    # per-example failed rubrics + rationales. None when produced by the deterministic clusterer.
+    loss_analysis: dict[str, Any] | None = None
 
 
 class ActionType(StrEnum):

@@ -4,8 +4,8 @@
 """Offline unit tests for the two agent tools + the Jira-prompt builder.
 
 These exercise the real demo flows deterministically without the LLM or BigQuery: they read the
-packaged report snapshot, so they lock in the behavior the executive demo depends on (4 clusters,
-report/Jira consistency, copy/paste-ready Jira prompts, injection hardening).
+packaged report snapshot, so they lock in the behavior the executive demo depends on (report/Jira
+consistency, copy/paste-ready Jira prompts, injection hardening).
 """
 
 from app.flywheel_tools import (

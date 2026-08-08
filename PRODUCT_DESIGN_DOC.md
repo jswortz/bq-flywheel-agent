@@ -3,7 +3,7 @@
 **Document Status:** Approved Design  
 **Author:** AI Systems Engineering & Architecture  
 **Target Platform:** Gemini Enterprise Agent Platform (GEAP) — Agent Runtime  
-**Gemini Enterprise Instance ID:** `gemini-enterprise-1763490144996`  
+**Gemini Enterprise Instance ID:** `<GEAP_INSTANCE_ID>`  
 **Adjacent Component:** [`geap-tour`](https://github.com/jswortz/geap-tour) Coordinator Agent (ADK)  
 **Primary Integration:** BigQuery OpenTelemetry (OTel) Traces & GEAP Failure Clusters  
 
@@ -12,7 +12,7 @@
 ## 1. Executive Summary & Vision
 
 ### 1.1 Problem Statement
-In production multi-agent environments deployed on the **Gemini Enterprise Agent Platform (GEAP)** instance `gemini-enterprise-1763490144996`, coordinator agents—such as the ADK-based coordinator agent in the adjacent [`geap-tour`](https://github.com/jswortz/geap-tour) repository—handle complex, multi-turn user intent routing, sub-agent delegation, and tool execution. While OpenTelemetry (OTel) traces are routinely exported to BigQuery, turning thousands of raw execution spans into actionable optimizations remains a manual and error-prone process.
+In production multi-agent environments deployed on the **Gemini Enterprise Agent Platform (GEAP)** instance `<GEAP_INSTANCE_ID>`, coordinator agents—such as the ADK-based coordinator agent in the adjacent [`geap-tour`](https://github.com/jswortz/geap-tour) repository—handle complex, multi-turn user intent routing, sub-agent delegation, and tool execution. While OpenTelemetry (OTel) traces are routinely exported to BigQuery, turning thousands of raw execution spans into actionable optimizations remains a manual and error-prone process.
 
 Without automated feedback mechanisms:
 * Agent degradation (tool schema errors, hallucinated arguments, loop lockups) goes unnoticed until user failure rates spike.
@@ -282,7 +282,7 @@ sequenceDiagram
 ### 6.1 Agent Runtime Configuration
 The BQ Flywheel Agent is deployed as a managed service on **GEAP Agent Runtime**.
 
-* **GEAP Instance ID:** `gemini-enterprise-1763490144996`
+* **GEAP Instance ID:** `<GEAP_INSTANCE_ID>`
 * **Service Name:** `bq-flywheel-agent`
 * **Runtime Container Base:** Python 3.11 with `uv` managed environment
 * **Service Account Roles Required:**
@@ -372,7 +372,7 @@ Run with `cd adk_agent && uv run pytest`.
 ## 10. Deployed Agent: Gemini Enterprise Front-End & Remediation Handoff
 
 The agent users invoke inside Gemini Enterprise is a plain **ADK agent on Vertex AI Agent Runtime**
-(`reasoningEngines/1891944501321138176`, GE agent `8002525091202764379`) — no Cloud Run, no A2A, no
+(`reasoningEngines/<REASONING_ENGINE_ID>`, GE agent `<GE_AGENT_ID>`) — no Cloud Run, no A2A, no
 A2UI. GE renders the ADK `:streamQuery` path as text/markdown, which fits this agent's output.
 
 * **Runtime identity:** a dedicated least-privilege service account
@@ -388,6 +388,6 @@ A2UI. GE renders the ADK `:streamQuery` path as text/markdown, which fits this a
   action files the issue). Trace-derived fields in those prompts are sanitized and framed as literal
   data before landing in that write-capable session.
 
-See [`CLOSED_LOOP.md`](./CLOSED_LOOP.md) and [`docs/DEMO.md`](./docs/DEMO.md) for resource IDs,
-commands, and the live GE walkthrough.
+See [`README.md`](./README.md) for deploy commands and [`docs/DEMO.md`](./docs/DEMO.md) for the
+live Gemini Enterprise walkthrough.
 

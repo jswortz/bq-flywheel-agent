@@ -54,6 +54,9 @@ def _summarize(report: dict) -> dict:
                 "failure_mode": c.get("failure_mode"),
                 "root_cause": c.get("root_cause"),
                 "exemplar_trace_ids": c.get("exemplar_trace_ids", []),
+                # Full native detail from the managed GEAP Automatic Loss Analysis API when present
+                # (l1/l2 categories, description, per-example failed rubrics + rationales).
+                "loss_analysis": c.get("loss_analysis"),
             }
             for c in report.get("failure_clusters", [])
         ],

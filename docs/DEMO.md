@@ -5,9 +5,9 @@ Enterprise** as **"BQ Flywheel Agent"**. It analyzes the coordinator's BigQuery 
 clusters failures per the GEAP taxonomy, and — for each cluster — emits a **coordinator
 prompt/tool-config patch** plus a **copy/paste-ready Jira-creation prompt** to run in another GE
 session that has the org's `jira-federated` Jira connector. All screenshots are from the live GE
-webapp (`vertexaisearch.cloud.google.com`, project `wortz-project-352116`).
+webapp (`vertexaisearch.cloud.google.com`, project `<PROJECT_ID>`).
 
-- Agent Runtime: `reasoningEngines/1891944501321138176`  ·  GE agent `8002525091202764379`
+- Agent Runtime: `reasoningEngines/<REASONING_ENGINE_ID>`  ·  GE agent `<GE_AGENT_ID>`
 - No Cloud Run / A2A / dashboard (intentionally reverted). Deployed with `agents-cli deploy`
   (`--deployment-target agent_runtime`).
 
