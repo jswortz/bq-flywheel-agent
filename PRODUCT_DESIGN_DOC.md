@@ -207,24 +207,32 @@ In alignment with the [GEAP Evaluation & View Results Specification](https://doc
 
 ### 5.1 Failure Cluster Taxonomy
 
-The BQ Flywheel Agent automatically categorizes degraded traces into standardized GEAP failure clusters:
+The BQ Flywheel Agent categorizes degraded traces into the five **GEAP
+`multi_turn_task_success_v1`** failure categories (the taxonomy used by the GEAP evaluation
+dashboard), each with a characteristic loss pattern:
 
 ```mermaid
 mindmap
-  root((GEAP Failure Clusters))
-    Tool Integration Failures
-      Schema Mismatch
-      Hallucinated Arguments
-      Tool Service Timeout
-    Control Flow Failures
-      Infinite Reasoning Loop
-      Intent Misrouting
-      Early Termination
-    Context & Model Failures
-      Context Window Truncation
-      Safety Filter Block
-      Grounding Violation
+  root((GEAP multi_turn_task_success_v1))
+    Tool Quality
+      Infinite Reasoning Loop and Tool Retry
+      Tool Service Timeout 504/503
+    Hallucination
+      Hallucination of Action
+      Hallucinated Tool Arguments
+    Tool Calling
+      Tool Parameter Schema Violation
+      Tool Execution Error
+    Tool Output Handling
+      Grounding Violation / Goal Completion
+    Instruction Following
+      SLA / Latency Target Exceeded
 ```
+
+> **Implementation note.** The `FailureCategory` enum implements exactly these five GEAP categories
+> (see `src/bq_flywheel_agent/models.py` + `clustering/taxonomy.py`). Categories map to remediation
+> action types: `TOOL_SCHEMA_PATCH` (Tool Calling), `PROMPT_REFINEMENT` (Tool Quality / Instruction
+> Following), and `FALLBACK_RULE` (Hallucination / Tool Output Handling).
 
 ### 5.2 Failure Clustering Workflow
 
@@ -246,6 +254,13 @@ sequenceDiagram
     Cluster->>GEAPUI: Export Failure Clusters & Exemplar Spans
     Cluster->>Feedback: Generate Prompt Refinement & Tool Patch Recommendations
 ```
+
+> **Implementation note.** At the current real-data scale (tens of traces) the clusterer uses a
+> **deterministic error-signature classifier** (`clustering/failure_analyzer.py`) — inspecting real
+> tool errors, duplicate-call/retry patterns, ordering, and SLA breaches to assign the GEAP category
+> above — rather than embedding + DBSCAN/K-Means. This is repeatable (no clustering-hyperparameter
+> drift) and directly traceable to root causes. Semantic embedding + density clustering (5.2 steps 3–4)
+> is the intended scale-out path once trace volume reaches the thousands.
 
 ### 5.3 Iterative Trace Analysis Algorithm
 1. **Cohort Selection:** Pull all traces for [`geap-tour`](https://github.com/jswortz/geap-tour) coordinator agent over the target window (e.g. past 24 hours / 7 days).
@@ -321,4 +336,58 @@ Per mandatory workspace guidelines, the codebase strictly enforces:
 ---
 
 ## 9. Functional Testing Specification
+
+Testing is split into an **offline, deterministic** core suite and an **integration** suite that
+requires the `google-adk` runtime + Vertex credentials.
+
+### 9.1 Core pipeline suite (`tests/`, offline)
+Run with `uv run pytest`. Covers each of the 5 stages: BQ ingest + PII redaction guardrail, span-tree
+trajectory reconstruction, the 4 rubric metrics + weighted composite, the GEAP failure classifier
+(asserting the taxonomy produces distinct categories rather than collapsing to one cluster), and the
+reporter's recommendation/patch generation. No BigQuery or LLM access; the Gemini judge is disabled.
+
+### 9.2 ADK agent suite (`adk_agent/tests/`)
+Run with `cd adk_agent && uv run pytest`.
+* **Unit (offline)** — `tests/unit/test_flywheel_tools.py`: drives the two agent tools against the
+  packaged snapshot and asserts (a) `analyze_failure_clusters` returns the cluster set with provenance
+  (`source`, `generated_at`) and the injected-cohort caveat, (b) `get_remediation_and_jira_prompts`
+  returns well-formed per-cluster items, (c) **the report and Jira tools agree on cluster count**
+  (regression guard against a self-contradicting session), (d) each Jira-creation prompt is
+  copy/paste-ready (project key, `Bug`, component, root cause, config patch, evidence, acceptance),
+  and (e) the sanitizer neutralizes prompt-injection lead-ins in trace-derived fields.
+* **Integration (needs creds)** — `tests/integration/`: drives the `show the report` demo turn through
+  the ADK `Runner`, asserting a non-empty text answer **and** that the agent calls
+  `analyze_failure_clusters`; plus `async_stream_query` and feedback registration on `AgentEngineApp`.
+
+### 9.3 Reproducibility & live verification
+* `uv run bq-flywheel run --export-json --all-time` regenerates the report from real BigQuery traces;
+  the cluster **structure** is deterministic. Per-trace composite scores under the live LLM judge can
+  drift ±~0.02 (model non-determinism at temp 0), so the served snapshot is committed for stable demo
+  numbers — a documented deviation from NFR 8.4's `≤ 0.01` variance target.
+* Post-deploy, verify the deployed engine with `async_stream_query` (the path Gemini Enterprise uses)
+  on the two demo prompts before any demo.
+
+---
+
+## 10. Deployed Agent: Gemini Enterprise Front-End & Remediation Handoff
+
+The agent users invoke inside Gemini Enterprise is a plain **ADK agent on Vertex AI Agent Runtime**
+(`reasoningEngines/1891944501321138176`, GE agent `8002525091202764379`) — no Cloud Run, no A2A, no
+A2UI. GE renders the ADK `:streamQuery` path as text/markdown, which fits this agent's output.
+
+* **Runtime identity:** a dedicated least-privilege service account
+  (`bq-flywheel-runtime@…`, `roles/aiplatform.user` + `roles/logging.logWriter`). Both tools serve a
+  packaged report snapshot, so **no BigQuery access is required at request time**; the snapshot is
+  regenerated offline by the pipeline (§9.3) under developer/CI credentials.
+* **Tools:** `analyze_failure_clusters` (the report) and `get_remediation_and_jira_prompts` (per
+  cluster: a coordinator config patch + a copy/paste-ready Jira-creation prompt). Both read the same
+  snapshot for consistency (§9.2c).
+* **Jira handoff (why copy/paste, not a direct integration):** the Agent-Runtime service-account
+  identity cannot borrow the GE `jira-federated` connector's per-user OAuth, so the agent emits
+  copy/paste-ready Jira-creation prompts to run in a connector-enabled GE session (whose `create_issue`
+  action files the issue). Trace-derived fields in those prompts are sanitized and framed as literal
+  data before landing in that write-capable session.
+
+See [`CLOSED_LOOP.md`](./CLOSED_LOOP.md) and [`docs/DEMO.md`](./docs/DEMO.md) for resource IDs,
+commands, and the live GE walkthrough.
 

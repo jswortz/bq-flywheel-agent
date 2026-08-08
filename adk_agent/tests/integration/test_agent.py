@@ -31,8 +31,10 @@ def test_agent_stream() -> None:
     session = session_service.create_session_sync(user_id="test_user", app_name="test")
     runner = Runner(agent=root_agent, session_service=session_service, app_name="test")
 
+    # Drive the headline demo turn end-to-end through the Runner (exercises the
+    # analyze_failure_clusters tool + text rendering), asserting a non-empty text answer.
     message = types.Content(
-        role="user", parts=[types.Part.from_text(text="Why is the sky blue?")]
+        role="user", parts=[types.Part.from_text(text="show the report")]
     )
 
     events = list(
@@ -45,13 +47,17 @@ def test_agent_stream() -> None:
     )
     assert len(events) > 0, "Expected at least one message"
 
-    has_text_content = False
+    text = ""
+    called_analyze = False
     for event in events:
-        if (
-            event.content
-            and event.content.parts
-            and any(part.text for part in event.content.parts)
-        ):
-            has_text_content = True
-            break
-    assert has_text_content, "Expected at least one message with text content"
+        if not (event.content and event.content.parts):
+            continue
+        for part in event.content.parts:
+            if part.text:
+                text += part.text
+            if getattr(part, "function_call", None) and (
+                part.function_call.name == "analyze_failure_clusters"
+            ):
+                called_analyze = True
+    assert text.strip(), "Expected a non-empty text answer for 'show the report'"
+    assert called_analyze, "Expected the agent to call analyze_failure_clusters"

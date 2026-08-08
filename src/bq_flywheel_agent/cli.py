@@ -71,7 +71,7 @@ def main() -> None:
 
     # If no subcommand provided, default to 'run'
     if not args.command:
-        args = parser.parse_args(["run"] + sys.argv[1:])
+        args = parser.parse_args(["run", *sys.argv[1:]])
 
     output_path = Path(args.output_dir)
     output_path.mkdir(parents=True, exist_ok=True)

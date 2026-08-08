@@ -12,8 +12,8 @@ from bq_flywheel_agent.evaluator.metrics import (
 __all__ = [
     "RubricEvaluator",
     "build_genai_client",
-    "evaluate_tool_accuracy",
-    "evaluate_sla_bounds",
-    "evaluate_groundedness_llm",
     "evaluate_custom_rubric_llm",
+    "evaluate_groundedness_llm",
+    "evaluate_sla_bounds",
+    "evaluate_tool_accuracy",
 ]

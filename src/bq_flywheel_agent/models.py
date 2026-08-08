@@ -2,7 +2,7 @@
 and optimization recommendations.
 """
 
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -111,7 +111,7 @@ class EvaluationResult(BaseModel):
     is_degraded: bool = False
 
 
-class FailureCategory(str, Enum):
+class FailureCategory(StrEnum):
     """GEAP Automatic Loss Analysis taxonomy (``multi_turn_task_success_v1``).
 
     Categories mirror the official GEAP Evaluation & Failure Cluster specification
@@ -144,7 +144,7 @@ class FailureCluster(BaseModel):
     taxonomy: str = "multi_turn_task_success_v1"
 
 
-class ActionType(str, Enum):
+class ActionType(StrEnum):
     """Type of optimization recommendation."""
 
     PROMPT_REFINEMENT = "PROMPT_REFINEMENT"

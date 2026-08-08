@@ -15,12 +15,12 @@ from bq_flywheel_agent.reporter import FlywheelReporter
 __version__ = "0.1.0"
 
 __all__ = [
-    "Settings",
-    "settings",
     "BQTraceIngester",
-    "PIIRedactor",
-    "TrajectoryParser",
-    "RubricEvaluator",
-    "GEAPFailureClusterAnalyzer",
     "FlywheelReporter",
+    "GEAPFailureClusterAnalyzer",
+    "PIIRedactor",
+    "RubricEvaluator",
+    "Settings",
+    "TrajectoryParser",
+    "settings",
 ]

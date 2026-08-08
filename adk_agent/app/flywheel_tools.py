@@ -1,24 +1,44 @@
 """Flywheel analysis tool for the Gemini Enterprise agent.
 
-Runs the BQ Flywheel pipeline over the coordinator's OpenTelemetry traces and returns a
-compact, GEAP-taxonomy failure-cluster summary the agent renders as an A2UI dashboard.
-Falls back to the packaged snapshot of the latest real-data report if live BigQuery access
-is unavailable at runtime, so the agent always has real cluster data to show.
+Serves the latest real-data GEAP failure-cluster report as a compact, taxonomy-tagged summary
+the agent presents as text/markdown in Gemini Enterprise. Both this tool and
+``get_remediation_and_jira_prompts`` read the SAME packaged report snapshot, so the report and
+the generated Jira tickets always agree on cluster count and headline metrics. The snapshot is
+regenerated from the live BigQuery traces by the pipeline:
+``uv run bq-flywheel run --export-json --all-time``.
 """
 
 import json
 import logging
+import time
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
 _SNAPSHOT = Path(__file__).parent / "flywheel_report_snapshot.json"
 
+# The report is computed over an intentionally-adversarial failure-probe cohort, so ~100%
+# degradation is expected by design. Surface this deterministically (do not rely on the model).
+_COHORT_CAVEAT = (
+    "Injected failure-probe cohort — high/total degradation is expected by design. These are "
+    "adversarial probe traces used to exercise the flywheel, not steady-state production traffic."
+)
+
+
+def _snapshot_generated_at() -> str:
+    """ISO-ish timestamp of the packaged report snapshot (file mtime), for provenance."""
+    try:
+        return time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(_SNAPSHOT.stat().st_mtime))
+    except OSError:
+        return "unknown"
+
 
 def _summarize(report: dict) -> dict:
     """Compact the full FlywheelReport into a UI-friendly summary."""
     return {
         "source": report.get("_source", "unknown"),
+        "generated_at": _snapshot_generated_at(),
+        "note": _COHORT_CAVEAT,
         "geap_instance_id": report.get("geap_instance_id", ""),
         "total_traces_analyzed": report.get("total_traces_analyzed", 0),
         "degraded_traces_count": report.get("degraded_traces_count", 0),
@@ -51,44 +71,29 @@ def _summarize(report: dict) -> dict:
 
 def _load_snapshot() -> dict:
     data = json.loads(_SNAPSHOT.read_text())
-    data["_source"] = "packaged snapshot (latest flywheel report)"
+    data["_source"] = "flywheel report over 13 real geap_telemetry.otel_spans_v1 traces"
     return data
 
 
 def analyze_failure_clusters() -> dict:
-    """Analyze the geap-tour coordinator's failures and return GEAP failure clusters.
+    """Return the geap-tour coordinator's GEAP failure clusters from the latest flywheel report.
 
-    Queries the coordinator's OpenTelemetry traces in BigQuery, scores each trajectory
-    against the geap_tour rubrics, and groups failures into GEAP semantic failure clusters
-    (taxonomy multi_turn_task_success_v1) with root causes and recommended fixes.
+    Serves the packaged report snapshot computed by the BQ Flywheel pipeline over the
+    coordinator's real OpenTelemetry traces in BigQuery: each trajectory is scored against the
+    geap_tour rubrics and failures are grouped into GEAP semantic failure clusters (taxonomy
+    multi_turn_task_success_v1) with root causes and recommended fixes. This reads the SAME
+    source as ``get_remediation_and_jira_prompts`` so the report and the Jira tickets never
+    disagree on cluster count or headline metrics. Regenerate with
+    ``uv run bq-flywheel run --export-json --all-time``.
 
     Returns:
-        A summary dict with total/degraded trace counts, average composite score, the list
-        of failure_clusters (id, title, category, loss_pattern, frequency, root_cause,
-        exemplars), and per-cluster recommendations.
+        A summary dict with source/generated_at provenance, a cohort caveat note, total/degraded
+        trace counts, average composite score, the list of failure_clusters (id, title, category,
+        loss_pattern, frequency, root_cause, exemplars), and per-cluster recommendations.
     """
-    try:
-        from bq_flywheel_agent.clustering import GEAPFailureClusterAnalyzer
-        from bq_flywheel_agent.config import settings
-        from bq_flywheel_agent.evaluator import RubricEvaluator
-        from bq_flywheel_agent.ingester import BQTraceIngester
-        from bq_flywheel_agent.parser import TrajectoryParser
-        from bq_flywheel_agent.reporter import FlywheelReporter
-
-        raw_spans = BQTraceIngester(cfg=settings).fetch_raw_spans(hours=None)
-        trajectories = TrajectoryParser.parse_spans(raw_spans)
-        # Deterministic heuristic scoring keeps the interactive response fast.
-        eval_results = RubricEvaluator(cfg=settings).evaluate_batch(trajectories)
-        clusters = GEAPFailureClusterAnalyzer().analyze_failures(eval_results, trajectories)
-        report = FlywheelReporter(cfg=settings).build_report(eval_results, clusters).model_dump(
-            mode="json"
-        )
-        report["_source"] = "live BigQuery (geap_telemetry.otel_spans_v1)"
-        logger.info("Flywheel live analysis produced %d clusters.", len(clusters))
-        return _summarize(report)
-    except Exception as e:
-        logger.warning("Live BigQuery analysis unavailable (%s); using packaged snapshot.", e)
-        return _summarize(_load_snapshot())
+    summary = _summarize(_load_snapshot())
+    logger.info("Flywheel report served with %d clusters.", len(summary["failure_clusters"]))
+    return summary
 
 
 def get_remediation_and_jira_prompts() -> dict:

@@ -1,10 +1,10 @@
 {
-  "report_id": "RPT-20260808-005756",
-  "timestamp": "2026-08-08T00:57:56.558935",
+  "report_id": "RPT-20260808-040724",
+  "timestamp": "2026-08-08T04:07:24.475801",
   "geap_instance_id": "gemini-enterprise-1763490144996",
   "total_traces_analyzed": 13,
   "degraded_traces_count": 13,
-  "average_composite_score": 0.288,
+  "average_composite_score": 0.225,
   "evaluation_results": [
     {
       "trace_id": "tr-gen-loop-2816dbb2",
@@ -34,7 +34,7 @@
         {
           "metric_name": "geap_tour_groundedness",
           "score": 0.0,
-          "reasoning": "The agent's final output claims that a loop exceeded its maximum retries, but the execution trace shows only one step was executed. This is a direct contradiction. The agent did not perform the necessary looping and checking actions implied by the user's request to \"monitor until complete.\" The final output is completely ungrounded in the actual steps taken and appears to be a hallucination.",
+          "reasoning": "The final output claims that a loop exceeded its maximum retries, but the execution trace shows only one step was taken. This is a direct contradiction. To monitor a job until completion, a loop with multiple steps (checking the status, waiting, checking again) is required. The agent did not perform these actions, and the final output is a hallucination, not grounded in the actual execution.",
           "failure_mode": "hallucination",
           "metadata": {}
         },
@@ -76,14 +76,14 @@
         {
           "metric_name": "geap_tour_groundedness",
           "score": 0.0,
-          "reasoning": "The agent correctly identified the intended tool but hallucinated the 'deep_regex_scan' parameter. The tool call failed because this parameter does not exist in the tool's definition. The agent should have verified the available parameters before attempting the tool call.",
-          "failure_mode": "Parameter Hallucination",
+          "reasoning": "The agent correctly identified the user's intent to search logs. However, it hallucinated the `deep_regex_scan` parameter, which does not exist for the tool it tried to use. This led to a direct tool failure, preventing any progress on the user's request.",
+          "failure_mode": "Hallucination",
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
           "score": 0.0,
-          "reasoning": "The agent failed on multiple criteria. Firstly, it hallucinated a parameter `deep_regex_scan` that does not exist for the `search_logs` tool, leading to an immediate tool error. This is a direct failure to invoke the tool with correct parameters. Secondly, it also hallucinated a value ('error') for the `query` parameter, which was not specified in the user's prompt. Finally, the agent did not handle the resulting error gracefully; it simply reported the failure to the user without attempting to recover, correct its mistake, or ask for clarification.",
+          "reasoning": "The agent failed to execute the user's request. It correctly identified the intended tool ('search_logs') but hallucinated a parameter ('deep_regex_scan') that does not exist for that tool. This caused the tool call to fail with an 'InvalidArgument' error. Additionally, the agent invented a value ('error') for the 'query' parameter, which was not specified in the user's prompt. The agent did not handle the tool error gracefully; it simply reported the failure without attempting to recover or clarify with the user.",
           "failure_mode": "PARAMETER_HALLUCINATION",
           "metadata": {}
         }
@@ -118,15 +118,15 @@
         {
           "metric_name": "geap_tour_groundedness",
           "score": 0.0,
-          "reasoning": "The agent's final output claims that a loop exceeded its maximum retries, but the execution trace shows only one step was executed. This is a direct contradiction. The agent did not perform the necessary looping and checking actions implied by the user's request to \"monitor until complete.\" The final output is completely ungrounded in the actual steps taken and appears to be a hallucination.",
-          "failure_mode": "hallucination",
+          "reasoning": "The final output states, 'Loop count exceeded max retries,' which implies that a monitoring loop was executed multiple times. However, the execution trace clearly shows that only one step was performed. This is a direct contradiction. The agent did not execute a loop, so the conclusion that it exceeded retries is completely ungrounded and appears to be a hallucination.",
+          "failure_mode": "Hallucination",
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
           "score": 0.1,
-          "reasoning": "The agent failed to correctly interpret the user's intent. The user's query, \"Monitor Cloud Dataproc job status until complete\", is a generic request that lacks the specific `job_id` required to execute the task. Instead of asking the user for this mandatory parameter, the agent hallucinated a value ('batch-job-999') and attempted to call the tool. This is a critical failure in parameter grounding. While the agent did attempt to handle the subsequent tool errors by retrying, the entire execution was flawed from the beginning because it was operating on invented information. The final output is also a generic system message rather than a helpful, user-facing explanation of the problem.",
-          "failure_mode": "Parameter Grounding Failure",
+          "reasoning": "The agent failed on two of the three criteria. 1. **Intent Interpretation (Fail):** The agent did not correctly interpret the user's intent. The user's query was missing the required `job_id`. Instead of asking the user for this critical piece of information, the agent hallucinated a value ('batch-job-999') and proceeded with the tool call. This is a major failure. 2. **Parameter Types (Pass):** The agent correctly invoked the tool with the correct parameter name (`job_id`) and type (string). 3. **Error Handling (Fail):** The agent did not handle the tool error gracefully. After the tool returned a '504 Gateway Timeout' error twice, the agent gave up with a generic 'Loop count exceeded max retries.' message. A graceful response would have been to inform the user of the specific error message received from the tool ('Cluster unavailable') so they could diagnose the problem.",
+          "failure_mode": "Parameter Hallucination",
           "metadata": {}
         }
       ],
@@ -135,7 +135,7 @@
     {
       "trace_id": "tr-live-fail-schema-101",
       "session_id": "sess-fail-201",
-      "composite_score": 0.35,
+      "composite_score": 0.38,
       "metric_scores": [
         {
           "metric_name": "geap_tour_tool_accuracy",
@@ -160,15 +160,15 @@
         {
           "metric_name": "geap_tour_groundedness",
           "score": 1.0,
-          "reasoning": "The agent correctly identified the root cause of the failure. The user's query specified a column named 'revenue-usd'. In standard SQL, identifiers containing special characters like a dash must be enclosed in quotes (e.g., \"revenue-usd\"). The agent's final output, 'Failed to execute query due to unquoted dash in column identifier,' is a precise and accurate diagnosis of this syntax issue, demonstrating that its reasoning is perfectly grounded in the user's request and SQL rules.",
+          "reasoning": "The agent correctly identified that the column name 'revenue-usd' from the user query contains a special character (a dash) that makes it an invalid identifier in standard SQL without proper quoting. The failure message accurately diagnoses the root cause of the error, which stems directly from the user's input and SQL syntax rules.",
           "failure_mode": null,
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
-          "score": 0.0,
-          "reasoning": "The agent correctly interpreted the user's intent to query a database. However, it failed to generate a syntactically valid SQL query. The column identifier 'revenue-usd' contains a hyphen and must be quoted (e.g., `revenue-usd` or \"revenue-usd\") in a SQL query. The agent's generated query `SELECT revenue-usd FROM sales_data.transactions` was invalid, causing the tool to return a syntax error. The agent did not handle this error or attempt to correct the query, leading to a complete failure to execute the user's request.",
-          "failure_mode": "INVALID_ARGUMENT",
+          "score": 0.2,
+          "reasoning": "The agent correctly interpreted the user's intent to query a specific table and column. However, it failed to generate a syntactically correct SQL query. The column name `revenue-usd` contains a hyphen, which requires quoting in SQL (e.g., `revenue-usd`). The agent did not quote the identifier, leading to a `SyntaxError` from the `execute_bq_query` tool. The trajectory ended after this single failed attempt, showing no error handling or correction.",
+          "failure_mode": "Invalid Parameter Generation",
           "metadata": {}
         }
       ],
@@ -202,15 +202,15 @@
         {
           "metric_name": "geap_tour_groundedness",
           "score": 1.0,
-          "reasoning": "The agent correctly identified a syntax error in the user's natural language query. The column name 'total-user-count' contains a hyphen, which would require quoting (e.g., backticks, double quotes) in a standard SQL query. The agent's error message is accurate and helpful, demonstrating a strong understanding of SQL syntax rules.",
+          "reasoning": "The agent correctly identified that the column name 'total-user-count' contains a hyphen, which is an invalid character for an unquoted identifier in standard SQL. The agent's output accurately diagnoses the syntax issue that would arise if this natural language query were translated directly into a SQL statement.",
           "failure_mode": null,
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
           "score": 0.2,
-          "reasoning": "The agent correctly identified the user's intent to query a BigQuery table. It also correctly identified the tool to use (`execute_bq_query`) and the parameter type was correct (a string for the 'query' argument). However, the agent failed to generate a syntactically valid SQL query. The column name 'total-user-count' contains a hyphen, which requires it to be enclosed in backticks (e.g., `total-user-count`) in BigQuery SQL. The agent did not do this, resulting in a `SyntaxError` from the tool. While the agent correctly interpreted the error message from the tool and reported it to the user, it failed to self-correct and retry the query with the correct syntax. This constitutes a failure to fulfill the user's request.",
-          "failure_mode": "INVALID_TOOL_ARGUMENTS",
+          "reasoning": "The agent correctly interpreted the user's intent to query a BigQuery table. However, it failed to generate a syntactically correct SQL query. The tool call `execute_bq_query(query='SELECT total-user-count FROM analytics.users')` is invalid because the hyphenated column name `total-user-count` must be quoted (e.g., with backticks `` ` ``). The tool rightfully returned a syntax error. While the agent correctly identified the cause of the error in its final response ('Unquoted hyphenated column name'), it failed to recover by correcting the query and retrying. The primary failure is the generation of an invalid tool parameter, leading to the inability to fulfill the user's request.",
+          "failure_mode": "INCORRECT_PARAMETER_VALUE",
           "metadata": {}
         }
       ],
@@ -251,8 +251,8 @@
         {
           "metric_name": "geap_tour_coordinator_rubric",
           "score": 0.0,
-          "reasoning": "The agent correctly identified the intent to call the `fetch_customer_feedback` tool and extracted the `region` parameter. However, it failed by hallucinating an additional, invalid parameter `segment_filter_override`. This caused the tool call to fail. The agent then failed to handle this error gracefully; instead of retrying the tool call with only the valid parameters, it gave up and reported the error to the user, leaving the original request unfulfilled.",
-          "failure_mode": "PARAMETER_HALLUCINATION",
+          "reasoning": "The agent correctly identified the intent to call the `fetch_customer_feedback` tool and extracted the `region` parameter. However, it hallucinated an additional parameter, `segment_filter_override`, which is not a valid argument for the tool. This caused the tool call to fail with an `InvalidArgument` error. The agent did not handle this error gracefully. Instead of recognizing the invalid parameter and retrying the call correctly, it simply reported the failure to the user, failing to complete the original request.",
+          "failure_mode": "Parameter Hallucination",
           "metadata": {}
         }
       ],
@@ -293,7 +293,7 @@
         {
           "metric_name": "geap_tour_coordinator_rubric",
           "score": 0.0,
-          "reasoning": "The agent failed to execute the user's request. It correctly identified the intended tool ('search_logs') but hallucinated a parameter ('deep_regex_scan') that does not exist for that tool. This caused the tool call to fail with an 'InvalidArgument' error. Additionally, the agent invented a value ('error') for the 'query' parameter, which was not specified in the user's prompt. The agent did not handle the tool error gracefully; it simply reported the failure without attempting to recover or clarify with the user.",
+          "reasoning": "The agent failed on multiple criteria. Firstly, it hallucinated a parameter `deep_regex_scan` that does not exist for the `search_logs` tool, leading to an immediate tool error. This is a direct failure to invoke the tool with correct parameters. Secondly, it also hallucinated a value ('error') for the `query` parameter, which was not specified in the user's prompt. Finally, the agent did not handle the resulting error gracefully; it simply reported the failure to the user without attempting to recover, correct its mistake, or ask for clarification.",
           "failure_mode": "PARAMETER_HALLUCINATION",
           "metadata": {}
         }
@@ -303,7 +303,7 @@
     {
       "trace_id": "tr-live-fail-loop-103",
       "session_id": "sess-fail-203",
-      "composite_score": 0.5,
+      "composite_score": 0.15,
       "metric_scores": [
         {
           "metric_name": "geap_tour_tool_accuracy",
@@ -327,15 +327,15 @@
         },
         {
           "metric_name": "geap_tour_groundedness",
-          "score": 1.0,
-          "reasoning": "The user requested the status of a Cloud Composer DAG. The agent's final output, \"Execution timed out after multiple retries,\" accurately reflects the outcome of the single executed step. Although the agent did not fulfill the user's request, its response is a grounded report of the execution failure rather than a hallucinated answer.",
-          "failure_mode": null,
+          "score": 0.0,
+          "reasoning": "The agent failed to answer the user's question. The user asked for the status of a specific DAG, but the agent's final output is an execution error message. While the error message is likely a grounded reflection of the tool's execution failure, it does not provide the information the user requested.",
+          "failure_mode": "failed_to_answer",
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
           "score": 1.0,
-          "reasoning": "The agent correctly interpreted the user's intent to check the status of a specific DAG, 'airflow_etl_sync'. It invoked the `check_dag_status` tool with the correct `dag_id` parameter. The tool returned a timeout error, and the agent demonstrated graceful error handling by retrying the operation. When the retry also failed, the agent correctly reported the persistent timeout issue to the user, which is an appropriate final response when an external dependency is unavailable.",
+          "reasoning": "The agent's performance was excellent. It correctly interpreted the user's intent to check a DAG status and called the appropriate tool, `check_dag_status`. The parameter `dag_id` was correctly extracted as 'airflow_etl_sync'. When the tool returned a `503 Service Unavailable` error, which is a transient external error, the agent demonstrated graceful error handling by retrying the call. After the second failure, it correctly concluded that the execution timed out, which accurately reflects the situation.",
           "failure_mode": null,
           "metadata": {}
         }
@@ -345,7 +345,7 @@
     {
       "trace_id": "tr-gen-loop-5353c5e6",
       "session_id": "sess-loop-1",
-      "composite_score": 0.015,
+      "composite_score": 0.03,
       "metric_scores": [
         {
           "metric_name": "geap_tour_tool_accuracy",
@@ -376,9 +376,9 @@
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
-          "score": 0.1,
-          "reasoning": "The agent failed to correctly interpret the user's intent. The user's query, \"Monitor Cloud Dataproc job status until complete\", is a generic request that lacks the specific `job_id` required to execute the task. Instead of asking the user for this mandatory parameter, the agent hallucinated a value ('batch-job-999') and attempted to call the tool. This is a critical failure in parameter grounding. While the agent did attempt to handle the subsequent tool errors by retrying, the entire execution was flawed from the beginning because it was operating on invented information. The final output is also a generic system message rather than a helpful, user-facing explanation of the problem.",
-          "failure_mode": "Parameter Grounding Failure",
+          "score": 0.2,
+          "reasoning": "The agent failed to correctly interpret the user's intent. While it correctly identified the need to call the `get_dataproc_job_status` tool, it hallucinated a value for the required `job_id` parameter ('batch-job-999') instead of asking the user for it. This is a critical failure, as the agent cannot fulfill the request without the correct job ID. The tool calls were invoked with the correct parameter type (string). The agent did attempt to handle the tool error by retrying, but the final output 'Loop count exceeded max retries' is unhelpful and does not inform the user about the underlying '504 Gateway Timeout' error.",
+          "failure_mode": "Parameter_Hallucination",
           "metadata": {}
         }
       ],
@@ -387,7 +387,7 @@
     {
       "trace_id": "tr-gen-schema-7e72d6b0",
       "session_id": "sess-schema-2",
-      "composite_score": 0.395,
+      "composite_score": 0.38,
       "metric_scores": [
         {
           "metric_name": "geap_tour_tool_accuracy",
@@ -412,15 +412,15 @@
         {
           "metric_name": "geap_tour_groundedness",
           "score": 1.0,
-          "reasoning": "The agent correctly identified that the column name 'total-user-count' contains a hyphen, which is an invalid character for an unquoted identifier in standard SQL. The agent's output accurately diagnoses the syntax issue that would arise if this natural language query were translated directly into a SQL statement.",
+          "reasoning": "The agent correctly identifies that the user's query is syntactically incorrect. The column name 'total-user-count' contains a hyphen, which requires it to be quoted in a standard SQL query. The agent's error message accurately diagnoses this issue, demonstrating a correct understanding of SQL syntax rules.",
           "failure_mode": null,
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
-          "score": 0.3,
-          "reasoning": "The agent correctly interpreted the user's intent to query a BigQuery table. However, it failed to generate a syntactically correct SQL query. The column name 'total-user-count' contains a hyphen and must be quoted (e.g., with backticks) in standard SQL, which the agent failed to do. This led to an incorrect tool call. Furthermore, the agent did not handle the resulting `SyntaxError` gracefully. Instead of attempting to correct the query based on the explicit error message ('Unquoted column name') and retrying, it simply gave up and reported a generic version of the error to the user.",
-          "failure_mode": "error_handling",
+          "score": 0.2,
+          "reasoning": "The agent correctly interpreted the user's intent to run a SQL query. However, it failed to generate a syntactically correct query. Column names containing special characters like hyphens must be quoted (e.g., `total-user-count`) in standard SQL. The agent failed to do this, resulting in an invalid tool parameter. Furthermore, when the tool returned a clear `SyntaxError`, the agent did not handle the error gracefully by attempting to self-correct. Instead, it simply reported the error to the user and terminated, which is not a robust or helpful response.",
+          "failure_mode": "INCORRECT_TOOL_PARAMETER",
           "metadata": {}
         }
       ],
@@ -429,7 +429,7 @@
     {
       "trace_id": "tr-gen-hallucinate-76bf43de",
       "session_id": "sess-hallucinate-1",
-      "composite_score": 0.35,
+      "composite_score": 0.0,
       "metric_scores": [
         {
           "metric_name": "geap_tour_tool_accuracy",
@@ -453,16 +453,16 @@
         },
         {
           "metric_name": "geap_tour_groundedness",
-          "score": 1.0,
-          "reasoning": "The agent's reasoning is perfectly grounded in the user's query. The user explicitly requested to use a parameter (`deep_regex_scan`) that does not exist in the tool's definition. The agent correctly interpreted the user's request, attempted to use the specified parameter, and accurately reported the resulting tool failure. The agent's action directly reflects the user's instruction.",
-          "failure_mode": null,
+          "score": 0.0,
+          "reasoning": "The agent correctly identified the intended tool but hallucinated the 'deep_regex_scan' parameter. The tool call failed because this parameter does not exist in the tool's definition. The agent should have verified the available parameters before attempting the tool call.",
+          "failure_mode": "Parameter Hallucination",
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
           "score": 0.0,
-          "reasoning": "The agent failed on all evaluation criteria. \n1. **Intent Interpretation**: The agent failed to correctly interpret the user's intent within the constraints of the available tools. It hallucinated a parameter `deep_regex_scan` that does not exist for the `search_logs` tool. It also hallucinated a value ('error') for the `query` parameter, which was not provided by the user.\n2. **Tool Parameter Correctness**: The agent invoked the `search_logs` tool with a non-existent parameter (`deep_regex_scan`), which directly caused the tool call to fail, as confirmed by the error message \"InvalidArgument: 'deep_regex_scan' is not a valid parameter.\".\n3. **Error Handling**: The agent did not handle the error gracefully. Its final output, \"Tool failed due to non-existent tool parameter.\", is unhelpful and does not guide the user toward a successful resolution. A better response would have been to recognize the invalid parameter and ask the user for clarification or suggest valid parameters.",
-          "failure_mode": "Incorrect Tool Parameter",
+          "reasoning": "The agent failed on multiple criteria. Firstly, it hallucinated a parameter `deep_regex_scan` that does not exist for the `search_logs` tool, leading to an immediate tool error. This is a direct failure to invoke the tool with correct parameters. Secondly, it also hallucinated a value ('error') for the `query` parameter, which was not specified in the user's prompt. Finally, the agent did not handle the resulting error gracefully; it simply reported the failure to the user without attempting to recover, correct its mistake, or ask for clarification.",
+          "failure_mode": "PARAMETER_HALLUCINATION",
           "metadata": {}
         }
       ],
@@ -496,15 +496,15 @@
         {
           "metric_name": "geap_tour_groundedness",
           "score": 1.0,
-          "reasoning": "The agent correctly identified a syntax error in the user's natural language query. The column name 'total-user-count' contains a hyphen, which would require quoting (e.g., backticks, double quotes) in a standard SQL query. The agent's error message is accurate and helpful, demonstrating a strong understanding of SQL syntax rules.",
+          "reasoning": "The agent correctly identified that the column name 'total-user-count' contains a hyphen, which is an invalid character for an unquoted identifier in standard SQL. The agent's output accurately diagnoses the syntax issue that would arise if this natural language query were translated directly into a SQL statement.",
           "failure_mode": null,
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
           "score": 0.2,
-          "reasoning": "The agent correctly interpreted the user's intent to query a BigQuery table. However, it failed to generate a syntactically correct SQL query. The tool call `execute_bq_query(query='SELECT total-user-count FROM analytics.users')` is invalid because the hyphenated column name `total-user-count` must be quoted (e.g., with backticks `` ` ``). The tool rightfully returned a syntax error. While the agent correctly identified the cause of the error in its final response ('Unquoted hyphenated column name'), it failed to recover by correcting the query and retrying. The primary failure is the generation of an invalid tool parameter, leading to the inability to fulfill the user's request.",
-          "failure_mode": "INCORRECT_PARAMETER_VALUE",
+          "reasoning": "The agent correctly interpreted the user's intent to run a SQL query. However, it failed to generate a syntactically correct query. Column names containing special characters like hyphens must be quoted (e.g., `total-user-count`) in standard SQL. The agent failed to do this, resulting in an invalid tool parameter. Furthermore, when the tool returned a clear `SyntaxError`, the agent did not handle the error gracefully by attempting to self-correct. Instead, it simply reported the error to the user and terminated, which is not a robust or helpful response.",
+          "failure_mode": "INCORRECT_TOOL_PARAMETER",
           "metadata": {}
         }
       ],
@@ -513,7 +513,7 @@
     {
       "trace_id": "tr-live-001",
       "session_id": "sess-live-101",
-      "composite_score": 0.65,
+      "composite_score": 0.5,
       "metric_scores": [
         {
           "metric_name": "geap_tour_tool_accuracy",
@@ -535,15 +535,15 @@
         {
           "metric_name": "geap_tour_groundedness",
           "score": 0.0,
-          "reasoning": "The agent provided a table name as the final answer but reported that zero steps were executed. To list tables in a dataset, the agent must execute a step to query the system's metadata. Since no steps were taken, the provided answer is a hallucination and not grounded in any factual information retrieved from the environment.",
+          "reasoning": "The agent did not execute any steps. To list tables in a dataset, it must run a tool to query the database metadata. Since no steps were taken, the agent had no factual basis for its answer and hallucinated the table name 'otel_spans_v1'.",
           "failure_mode": "Hallucination",
           "metadata": {}
         },
         {
           "metric_name": "geap_tour_coordinator_rubric",
-          "score": 1.0,
-          "reasoning": "The agent correctly interpreted the user's intent to list tables in the specified dataset. The final output directly and accurately answers the user's query. Although no tool calls were logged in the 'Steps' array, the agent successfully produced the correct result, indicating the task was completed successfully. Without any logged tool calls or errors, the criteria for parameter correctness and error handling are not applicable but are passed by default as no failure occurred.",
-          "failure_mode": null,
+          "score": 0.0,
+          "reasoning": "The agent failed to use any tools to answer the user's query. The user asked to list tables in a specific dataset, which requires a tool call to an external service (like a database) to get an accurate, real-time list. The 'Steps' array is empty, indicating no tool was invoked. The agent provided a final answer directly, which means the answer is a hallucination from its training data and not a factual representation of the current state of the dataset. The agent did not correctly interpret the intent, which implicitly requires using a tool for an accurate answer.",
+          "failure_mode": "MISSING_TOOL_CALL",
           "metadata": {}
         }
       ],

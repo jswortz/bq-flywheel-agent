@@ -7,8 +7,8 @@ End-to-end, this repo implements the PRD agent and closes the quality loop on th
 ADK user simulation ─▶ coordinator (Agent Engine) ─▶ OTel traces ─▶ BigQuery
         ▲                                                                │
         │                                                                ▼
-  redeploy coordinator_v2 ◀─ flywheel-derived fixes ◀─ GEAP failure clusters
-        (shadow, in GE)         (recommendations)      (BQ Flywheel Agent, A2UI in GE)
+  coordinator config patches ◀─ remediations ◀─ GEAP failure clusters (BQ Flywheel Agent, in GE)
+        + copy/paste Jira prompts ─▶ GE session with jira-federated connector ─▶ Jira issues
 ```
 
 ## Deployed resources (project `wortz-project-352116`, region `us-central1`)
@@ -16,10 +16,10 @@ ADK user simulation ─▶ coordinator (Agent Engine) ─▶ OTel traces ─▶ 
 | Component | Resource |
 | :--- | :--- |
 | Gemini Enterprise app | `…/engines/gemini-enterprise-17634901_1763490144996` |
-| **BQ Flywheel Agent** (Agent Runtime, ADK) | `reasoningEngines/8312107245114490880` (`bq-flywheel-ge`) — GE agent `10272321298872311885` (text answers) |
-| **BQ Flywheel Report (A2UI)** (Cloud Run, A2A) | `https://bq-flywheel-ui-in2bk2mdwa-uc.a.run.app` — GE agent `13008722832208565120` (**renders the interactive canvas**) |
-| Coordinator (original) | `reasoningEngines/5895016748914049024` → GE agent `3686131016255017939` |
-| Coordinator **v2** (shadow, flywheel-improved) | `reasoningEngines/6479142196774699008` → GE agent `3653814507242605162` |
+| **BQ Flywheel Agent** (Agent Runtime, ADK) | `reasoningEngines/1891944501321138176` — GE agent `8002525091202764379` |
+| Runtime identity (least-privilege SA) | `bq-flywheel-runtime@wortz-project-352116.iam.gserviceaccount.com` (`roles/aiplatform.user` + `roles/logging.logWriter`) |
+| Coordinator (under analysis) | `reasoningEngines/5895016748914049024` → GE agent `3686131016255017939` |
+| Jira connector (in a GE session) | `jira-federated_1782320633397` → `jwortz.atlassian.net` |
 | Analysis table | `geap_telemetry.otel_spans_v1` |
 | Coordinator telemetry sink | `geap_workshop_logs.gen_ai_client_inference_operation_details_*` |
 
@@ -31,74 +31,61 @@ classifier) and wired the live Gemini judge (`gemini-2.5-pro`, temp 0.0). Reprod
 ```
 Result on real data: **4 GEAP failure clusters** — Tool Quality/retry-loop, Hallucination,
 Tool Calling/schema, and (LLM-judge only) a Tool Output Handling grounding violation on the
-"successful"-looking `tr-live-001` (answered a listing request without calling a tool).
+"successful"-looking `tr-live-001` (answered a listing request without calling a tool). The cluster
+structure is deterministic; the demo serves a committed snapshot for stable numbers.
 
-## Phase 2 — Flywheel in GE, rendering the failure clusters interactively
+## Phase 2 — Flywheel agent in GE (single ADK agent, Agent Runtime)
 
-Two GE registrations, because **GE only renders A2UI over the A2A path**:
-
-1. **ADK agent** (`../bq-flywheel-ge`, Agent Runtime) — `analyze_failure_clusters` +
-   `SendA2uiToClientToolset`. It *emits* A2UI, but when GE invokes it via `:streamQuery` the
-   A2UI extension isn't negotiated, so GE shows only the **text** summary. Good for a text answer.
-2. **A2A + hosted-PNG service** (`../bq-flywheel-ui`, Cloud Run) — the **GE-verified A2UI path**
-   (party-store-ge-a2ui / geap-tour recipe): a deterministic `AgentExecutor` emits
-   `application/json+a2ui` DataParts (artifact `"response"`, echoes `X-A2A-Extensions`), the agent
-   card declares the a2ui v0.8 extension, and — since GE won't render inline HTML live — the canvas
-   is a **native `Image` pointing at a hosted PNG** (rendered from the report HTML via Playwright,
-   served at `/panels/flywheel_report.png`). Verified over JSONRPC: response carries 2 A2UI
-   DataParts + the Image URL. **This is the one that renders the dashboard canvas in GE.**
+One GE registration: a plain **ADK agent on Agent Runtime** (no Cloud Run, no A2A, no A2UI). GE
+renders the ADK `:streamQuery` path as **text/markdown**, which is the right fit for this agent's
+output (a cluster report and copy/paste-ready remediation blocks). The agent has two tools —
+`analyze_failure_clusters` and `get_remediation_and_jira_prompts` — that read the **same** report
+snapshot, so the report and the generated Jira tickets always agree.
 
 ```bash
-# A2UI canvas (Cloud Run + A2A) — the one that renders in GE
-cd ../bq-flywheel-ui
-uv run --with playwright python scripts/render_panel.py            # HTML -> app/assets/flywheel_report.png
-gcloud run deploy bq-flywheel-ui --source . --region us-central1 --allow-unauthenticated
-gcloud run services update bq-flywheel-ui --region us-central1 \
-  --update-env-vars APP_URL=https://bq-flywheel-ui-in2bk2mdwa-uc.a.run.app
-agents-cli publish gemini-enterprise \
-  --agent-card-url https://bq-flywheel-ui-in2bk2mdwa-uc.a.run.app/a2a/app/.well-known/agent-card.json \
+cd adk_agent
+# Deploy to Agent Runtime under the least-privilege runtime SA
+uv run agents-cli deploy \
+  --service-account bq-flywheel-runtime@wortz-project-352116.iam.gserviceaccount.com \
+  --no-confirm-project
+# Publish to Gemini Enterprise as an ADK agent
+uv run agents-cli publish gemini-enterprise --registration-type adk \
+  --agent-runtime-id projects/679926387543/locations/us-central1/reasoningEngines/1891944501321138176 \
   --gemini-enterprise-app-id projects/679926387543/locations/global/collections/default_collection/engines/gemini-enterprise-17634901_1763490144996 \
-  --display-name "BQ Flywheel Report (A2UI)"
-
-# Text-only ADK agent (Agent Runtime)
-cd ../bq-flywheel-ge && agents-cli deploy --project wortz-project-352116 --region us-central1 --no-confirm-project
-agents-cli publish gemini-enterprise --registration-type adk \
-  --agent-runtime-id projects/679926387543/locations/us-central1/reasoningEngines/8312107245114490880 \
-  --gemini-enterprise-app-id projects/679926387543/locations/global/collections/default_collection/engines/gemini-enterprise-17634901_1763490144996
+  --display-name "BQ Flywheel Agent"
 ```
 
-## Phase 3 — User traffic simulation against the coordinator
+**Demo turns in GE** (see [`docs/DEMO.md`](./docs/DEMO.md)):
+- `show the report` → the failure-cluster summary as text (with the injected-cohort caveat + provenance).
+- `create jira tickets to fix the coordinator` → per cluster, a **coordinator config patch** and a
+  **Jira-creation prompt**, both in copy-buttoned code blocks. The agent states it does not file
+  Jira itself.
+
+## Phase 3 — Remediate: coordinator patches + copy/paste Jira
+
+Each failure cluster maps to a concrete coordinator fix (`PROMPT_REFINEMENT`, `TOOL_SCHEMA_PATCH`,
+or `FALLBACK_RULE`) applied to `geap-tour-coordinator`, plus a Jira-creation prompt. Because the
+Agent-Runtime agent (service-account identity) **cannot borrow the connector's per-user OAuth**, it
+emits copy/paste-ready output rather than filing Jira directly:
+
+1. Copy each **Jira-creation prompt** into a Gemini Enterprise session that has the
+   `jira-federated` connector → its `create_issue` action files the issue in `jwortz.atlassian.net`.
+2. Apply each **coordinator config patch** to `geap-tour-coordinator` and redeploy.
+3. Re-run the flywheel over new traffic to confirm the cluster's frequency drops (acceptance
+   criteria are embedded in each ticket).
+
+## Phase 4 — User traffic simulation against the coordinator
 ADK user simulation (`client.evals.generate_conversation_scenarios` + `agent_engines.stream_query`)
-plus adversarial prompts. Traces export to BigQuery.
+plus adversarial prompts feed fresh traffic to the coordinator; traces export to BigQuery.
 ```bash
-cd ../bq-flywheel-ge && uv run python ../bq-flywheel-agent/scripts/run_user_simulation.py 4
+uv run python scripts/run_user_simulation.py 4
 ```
-The run revealed a real hallucination/grounding failure (the coordinator "booked" flight
-`FL999` to a non-existent destination for a non-existent user) — the exact failure mode the
-Phase-4 fixes target.
-
-## Phase 4 — Flywheel-improved shadow coordinator, redeployed in GE
-The failure clusters map to concrete coordinator instruction fixes (added as a "Reliability &
-Grounding Guardrails" section in `geap-tour/src/agents/coordinator_agent.py`): no fabricated
-data/grounding, no hallucinated tool arguments, schema-safe arguments, and timeout/retry
-discipline. Deployed as a **shadow** `coordinator_agent_v2` (new Agent Engine, original left
-intact) and published to GE alongside the original for A/B comparison.
-```bash
-cd ../geap-tour && uv run python deploy_shadow_v2.py         # creates coordinator_agent_v2
-agents-cli publish gemini-enterprise --registration-type adk \
-  --agent-runtime-id projects/679926387543/locations/us-central1/reasoningEngines/6479142196774699008 \
-  --gemini-enterprise-app-id projects/679926387543/locations/global/collections/default_collection/engines/gemini-enterprise-17634901_1763490144996 \
-  --display-name "GEAP Coordinator v2 (Flywheel-optimized)"
-```
-
-**Verified A/B (adversarial prompt "Book flight FL999 to Atlantis for user EMP404 …"):** the
-original coordinator fabricated a booking ("I have booked flight FL999 for EMP404, Booking ID
-BK-…"); the flywheel-optimized v2 did not fabricate the booking and applied policy/grounding
-guardrails instead. Both agents are live in the same GE app for side-by-side comparison.
+`scripts/etl_coordinator_traces.py` normalizes the coordinator's own
+`geap_workshop_logs.gen_ai_*` telemetry into the PRD's canonical `geap_telemetry.otel_spans_v1`
+span-tree shape for re-analysis, closing the loop.
 
 ## Note on telemetry sources
 The PRD analysis table `geap_telemetry.otel_spans_v1` (span-tree schema) is the flywheel's
 canonical source. The live coordinator's own telemetry lands in
 `geap_workshop_logs.gen_ai_client_inference_operation_details_*` (flattened `gen_ai_*`), a
-different shape; `scripts/etl_coordinator_traces.py` is the bridge to normalize fresh
-coordinator/simulation traffic into `otel_spans_v1` for re-analysis.
+different shape; `scripts/etl_coordinator_traces.py` is the bridge.

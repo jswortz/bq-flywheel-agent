@@ -4,9 +4,10 @@
 # Licensed under the Apache License, Version 2.0 (the "License").
 # BQ Flywheel Agent — Gemini Enterprise front-end.
 #
-# An ADK agent that surfaces the coordinator's GEAP failure clusters interactively in
-# Gemini Enterprise, rendering them as an A2UI dashboard (a2ui.org, v0.9) via the
-# SendA2uiToClientToolset, and proposing coordinator optimization patches.
+# A plain ADK agent (Agent Runtime, no Cloud Run / A2A / A2UI) that surfaces the coordinator's
+# GEAP failure clusters as text/markdown in Gemini Enterprise and, per cluster, emits a
+# coordinator config patch plus a copy/paste-ready Jira-creation prompt for a connector-enabled
+# GE session.
 
 import os
 
@@ -16,12 +17,6 @@ from google.adk.apps import App
 from google.adk.models import Gemini
 from google.genai import types
 
-from a2ui.adk.send_a2ui_to_client_toolset import SendA2uiToClientToolset
-from a2ui.basic_catalog.provider import BasicCatalog
-from a2ui.inference_formats.direct_json import DirectJsonFormat
-from a2ui.schema.common_modifiers import remove_strict_validation
-from a2ui.schema.constants import VERSION_0_9
-
 from app.flywheel_tools import analyze_failure_clusters, get_remediation_and_jira_prompts
 
 _, project_id = google.auth.default()
@@ -29,25 +24,10 @@ os.environ.setdefault("GOOGLE_CLOUD_PROJECT", project_id or "wortz-project-35211
 os.environ.setdefault("GOOGLE_CLOUD_LOCATION", "global")
 os.environ["GOOGLE_GENAI_USE_VERTEXAI"] = "True"
 
-# A2UI catalog + examples for the SendA2uiToClientToolset. The toolset injects the A2UI
-# JSON schema into the system instruction; the model calls the tool to render UI surfaces.
-_fmt = DirectJsonFormat(
-    version=VERSION_0_9,
-    catalogs=[BasicCatalog.get_config(version=VERSION_0_9)],
-    accepts_inline_catalogs=True,
-    schema_modifiers=[remove_strict_validation],
-)
-_catalog = _fmt.get_selected_catalog()
-try:
-    _examples = _fmt.load_examples(_catalog)
-except Exception:
-    _examples = ""
-
-_a2ui_toolset = SendA2uiToClientToolset(
-    a2ui_enabled=True,
-    a2ui_catalog=_catalog,
-    a2ui_examples=_examples,
-)
+# NOTE: the experimental a2ui SendA2uiToClientToolset was removed. GE renders the ADK
+# (:streamQuery) path as text/markdown, so A2UI added no value here, and its module-load async
+# client crashed Agent Runtime with "got Future attached to a different loop". Text-first is the
+# right fit for this simple agent ("A2UI where possible" — not possible/beneficial on ADK).
 
 INSTRUCTION = """
 You are the **BQ Flywheel Agent** for the Gemini Enterprise Agent Platform. You analyze the
@@ -58,10 +38,12 @@ and ready-to-file Jira issues.
 REPORT — when the user asks about failures, quality, clusters, degradations, or "how is the
 coordinator doing":
 1. Call `analyze_failure_clusters`.
-2. Where the client supports it, render a compact A2UI summary (heading + one line per cluster:
-   id, title, category, frequency, root cause). Otherwise present the same as clean text.
-3. Give a 2-3 sentence text summary (this is an injected failure-probe cohort, so degradation is
-   intentionally high). Use only the real numbers/root causes from the tool.
+2. Present a clean markdown summary: a heading, a one-line-per-cluster list (id, title, category,
+   frequency, root cause), and a 2-3 sentence overview. Use only the real numbers/root causes
+   from the tool output.
+3. Always surface the tool's `note` (the injected failure-probe cohort caveat) so the reader does
+   not misread the high degradation as a broken production agent, and cite `source` +
+   `generated_at` for provenance.
 
 REMEDIATE / CREATE JIRAS — when the user asks to remediate, fix the coordinator, or create Jira
 issues/tickets:
@@ -83,7 +65,7 @@ root_agent = Agent(
         retry_options=types.HttpRetryOptions(attempts=3),
     ),
     instruction=INSTRUCTION,
-    tools=[analyze_failure_clusters, get_remediation_and_jira_prompts, _a2ui_toolset],
+    tools=[analyze_failure_clusters, get_remediation_and_jira_prompts],
 )
 
 app = App(

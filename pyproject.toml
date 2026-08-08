@@ -37,7 +37,7 @@ ignore = []
 [tool.ruff.lint.isort]
 known-first-party = ["bq_flywheel_agent"]
 
-[tool.ruff.lint.per-file-ignores]
-# The A2UI service renders long inline HTML/SVG/CSS string literals where 100-char
-# wrapping hurts readability; keep all other rules (F/I/W) enforced there.
-"a2ui_service/**" = ["E501"]
+[tool.pytest.ini_options]
+# The core pipeline suite. The deployable ADK agent has its own suite that needs the
+# `google-adk` runtime (run it with `cd adk_agent && uv run pytest`).
+testpaths = ["tests"]
