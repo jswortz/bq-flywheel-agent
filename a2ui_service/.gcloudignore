@@ -1,4 +1,0 @@
-scripts/
-deploy_python_version
-__pycache__/
-*.pyc
