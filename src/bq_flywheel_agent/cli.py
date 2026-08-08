@@ -7,7 +7,7 @@ from pathlib import Path
 
 from bq_flywheel_agent.clustering import GEAPFailureClusterAnalyzer
 from bq_flywheel_agent.config import settings
-from bq_flywheel_agent.evaluator import RubricEvaluator
+from bq_flywheel_agent.evaluator import RubricEvaluator, build_genai_client
 from bq_flywheel_agent.ingester import BQTraceIngester
 from bq_flywheel_agent.parser import TrajectoryParser
 from bq_flywheel_agent.reporter import FlywheelReporter
@@ -56,6 +56,16 @@ def main() -> None:
         action="store_true",
         help="Also export structured JSON report artifact",
     )
+    run_parser.add_argument(
+        "--all-time",
+        action="store_true",
+        help="Ignore the --hours time window and analyze all traces for the agent",
+    )
+    run_parser.add_argument(
+        "--no-llm",
+        action="store_true",
+        help="Disable the Gemini LLM-as-a-judge; use deterministic heuristic scoring only",
+    )
 
     args = parser.parse_args()
 
@@ -68,7 +78,13 @@ def main() -> None:
 
     logger.info("Initializing BQ Flywheel Agent components...")
     ingester = BQTraceIngester(cfg=settings)
-    evaluator = RubricEvaluator(cfg=settings)
+
+    # Build the Gemini LLM-as-a-judge only for real runs. Mock runs and --no-llm stay
+    # fully offline/deterministic so unit tests never hit Vertex even on an ADC-authed host.
+    genai_client = None
+    if not args.mock and not args.no_llm:
+        genai_client = build_genai_client(settings)
+    evaluator = RubricEvaluator(cfg=settings, genai_client=genai_client)
     cluster_analyzer = GEAPFailureClusterAnalyzer()
     reporter = FlywheelReporter(cfg=settings)
 
@@ -76,14 +92,20 @@ def main() -> None:
         logger.info("Running in MOCK mode with synthetic trace data cohort...")
         raw_spans = ingester.generate_mock_spans(cohort_size=5)
     else:
+        window = "all-time" if args.all_time else f"last {args.hours}h"
         logger.info(
-            f"Querying BQ table `{settings.full_table_id}` for `{settings.target_agent_name}`..."
+            f"Querying BQ table `{settings.full_table_id}` for "
+            f"`{settings.target_agent_name}` ({window})..."
         )
         try:
-            raw_spans = ingester.fetch_raw_spans(hours=args.hours, limit=args.limit)
+            raw_spans = ingester.fetch_raw_spans(
+                hours=None if args.all_time else args.hours, limit=args.limit
+            )
         except Exception as e:
-            logger.error(f"BigQuery ingestion failed: {e}. Falling back to mock spans.")
-            raw_spans = ingester.generate_mock_spans(cohort_size=5)
+            # Never silently fake a "real data" report — fail loudly instead.
+            logger.error(f"BigQuery ingestion failed: {e}")
+            logger.error("Aborting. Use --mock to run against synthetic data offline.")
+            sys.exit(1)
 
     logger.info(f"Ingested {len(raw_spans)} raw OpenTelemetry spans.")
 

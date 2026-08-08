@@ -21,13 +21,16 @@ def test_failure_clustering():
     c_ids = [c.cluster_id for c in clusters]
     assert "FC-01" in c_ids
 
-    # Verify category assignments
+    # Verify category assignments align with the GEAP multi_turn_task_success_v1 taxonomy
+    geap_categories = {
+        "Hallucination",
+        "Instruction Following",
+        "Tool Calling",
+        "Tool Output Handling",
+        "Tool Quality",
+    }
     categories = [c.category.value for c in clusters]
-    assert any(
-        cat in categories
-        for cat in [
-            "Tool Integration Failures",
-            "Control Flow Failures",
-            "Context & Model Failures",
-        ]
-    )
+    assert all(cat in geap_categories for cat in categories)
+    # Every cluster carries a GEAP loss pattern + taxonomy id
+    assert all(c.loss_pattern for c in clusters)
+    assert all(c.taxonomy == "multi_turn_task_success_v1" for c in clusters)

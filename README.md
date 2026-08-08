@@ -239,10 +239,50 @@ flowchart TD
 
 ## Key Artifacts
 
-* [docs/ge-agent-architecture.svg](./docs/ge-agent-architecture.svg) — Detailed architecture diagram of the Gemini Enterprise A2UI agent.
 * [PRODUCT_DESIGN_DOC.md](./PRODUCT_DESIGN_DOC.md) — Complete Product Design Document & Architecture Specification.
+* [docs/DEMO.md](./docs/DEMO.md) — Executive demo walkthrough with live Gemini Enterprise screenshots.
+* [ARCHITECTURE.md](./ARCHITECTURE.md) — Architecture diagrams (pipeline, closed loop, deployment topology, failure taxonomy).
+* [CLOSED_LOOP.md](./CLOSED_LOOP.md) — Deployed GEAP resources + the end-to-end simulate → analyze → improve → redeploy loop.
+* [docs/ge-agent-architecture.svg](./docs/ge-agent-architecture.svg) — Detailed architecture diagram of the Gemini Enterprise A2UI agent.
 * [a2ui_service/README.md](./a2ui_service/README.md) — A2A + A2UI Cloud Run service that renders the report inside Gemini Enterprise.
-* [flywheel_evaluation_report.md](./flywheel_evaluation_report.md) — Latest generated evaluation & optimization report.
+* [flywheel_evaluation_report.md](./flywheel_evaluation_report.md) — Latest failure-cluster report generated from real BigQuery OTel traces.
+
+---
+
+## Generate a failure-cluster report from real data
+
+The flywheel queries the OTel span table (`geap_telemetry.otel_spans_v1`), scores each
+trajectory against the `geap_tour_*` rubrics with the Gemini LLM-as-a-judge (temperature
+`0.0`), groups failures into **GEAP semantic clusters** (aligned with the
+[GEAP Evaluation & Failure Cluster spec](https://docs.cloud.google.com/gemini-enterprise-agent-platform/optimize/evaluation/view-results),
+taxonomy `multi_turn_task_success_v1`), and emits actionable optimization patches.
+
+```bash
+# Real data + live Gemini judge, all-time window (repeatable)
+./scripts/generate_report.sh
+# equivalently:
+uv run bq-flywheel run --export-json --all-time
+
+# Fully offline / deterministic (heuristic scoring, no LLM calls)
+uv run bq-flywheel run --export-json --all-time --no-llm
+
+# Offline demo against synthetic mock traces (no BigQuery)
+uv run bq-flywheel run --export-json --mock
+```
+
+Outputs `flywheel_evaluation_report.md` and `flywheel_evaluation_report.json`. The failure
+clusters and recommendations are **deterministic**; a real run never silently falls back to
+mock data (a BigQuery failure exits non-zero). Configuration is read from environment
+variables (see `.env.sample`); defaults already target `geap_telemetry.otel_spans_v1`.
+
+### Flags
+
+| Flag | Effect |
+| :--- | :--- |
+| `--all-time` | Ignore the `--hours` window; analyze all traces for the agent (reproducible) |
+| `--no-llm` | Disable the Gemini judge; deterministic heuristic scoring only |
+| `--mock` | Use synthetic mock traces instead of BigQuery |
+| `--export-json` | Also write the structured JSON report |
 
 ---
 
@@ -288,20 +328,25 @@ This project strictly adheres to the following environment and linting tools:
 ```
 bq-flywheel-agent/
 ├── PRODUCT_DESIGN_DOC.md          # Approved Product Design Document
-├── README.md                      # Project overview + architecture diagrams
-├── docs/                          # Architecture diagrams (GE agent SVG)
-├── pyproject.toml                 # Build & dependency config (uv & ruff)
+├── README.md                     # Project overview & setup
+├── PRODUCT_DESIGN_DOC.md · ARCHITECTURE.md · CLOSED_LOOP.md · docs/DEMO.md
+├── pyproject.toml                # Build & dependency config (uv & ruff)
+├── scripts/
+│   ├── generate_report.sh        # Repeatable real-data report entrypoint
+│   ├── run_user_simulation.py    # ADK user-sim against the coordinator
+│   ├── etl_coordinator_traces.py # gen_ai_* → otel_spans_v1 bridge
+│   └── generate_synthetic_failure_traffic.py
 ├── src/
-│   └── bq_flywheel_agent/         # Core evaluation pipeline package
-│       ├── cli.py                 # `bq-flywheel run` entry point (orchestrator)
-│       ├── config.py              # Settings (env-driven)
-│       ├── models.py              # Pydantic data models (spans, metrics, clusters)
-│       ├── ingester/              # 1 · BQ trace ingest + PII redaction guardrail
-│       ├── parser/                # 2 · span-tree → TraceTrajectory reconstruction
-│       ├── evaluator/             # 3 · rubric metrics + LLM-as-a-judge engine
-│       ├── clustering/            # 4 · GEAP failure-cluster analyzer
-│       └── reporter/              # 5 · optimization patches + report rendering
-├── a2ui_service/                  # A2A + A2UI Cloud Run service (GE canvas)
-├── scripts/                       # Synthetic failure-traffic generator
-└── tests/                         # pytest suite per stage
+│   └── bq_flywheel_agent/        # Core evaluation pipeline package
+│       ├── cli.py                # `bq-flywheel run` orchestrator
+│       ├── config.py             # Env-driven Settings
+│       ├── models.py             # Pydantic data models + GEAP taxonomy
+│       ├── ingester/             # 1 · BQ trace ingest + PII redaction guardrail
+│       ├── parser/               # 2 · span-tree → TraceTrajectory reconstruction
+│       ├── evaluator/            # 3 · rubric metrics + Gemini judge (engine/metrics/judge)
+│       ├── clustering/           # 4 · GEAP failure-cluster analyzer + taxonomy
+│       └── reporter/             # 5 · optimization patches + report rendering
+├── a2ui_service/                 # A2A + A2UI Cloud Run service (GE canvas + Jira)
+├── docs/screenshots/            # Live GE demo screenshots
+└── tests/                        # pytest suite per stage
 ```

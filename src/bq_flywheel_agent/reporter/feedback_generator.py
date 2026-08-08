@@ -3,15 +3,85 @@
 import json
 from datetime import datetime
 
+from bq_flywheel_agent.clustering.taxonomy import (
+    TITLE_GROUNDING,
+    TITLE_HALLUCINATED_ARGS,
+    TITLE_RETRY_LOOP,
+    TITLE_SCHEMA_VIOLATION,
+    TITLE_SLA_BREACH,
+    TITLE_TOOL_ERROR,
+)
 from bq_flywheel_agent.config import Settings, settings
 from bq_flywheel_agent.models import (
     ActionType,
     EvaluationResult,
-    FailureCategory,
     FailureCluster,
     FlywheelReport,
     OptimizationRecommendation,
 )
+
+# Per-cluster remediation templates keyed by the shared cluster title constants
+# (title strings come from clustering.taxonomy — single source of truth, no drift).
+_REMEDIATION: dict[str, tuple[ActionType, str, str]] = {
+    TITLE_SCHEMA_VIOLATION: (
+        ActionType.TOOL_SCHEMA_PATCH,
+        "Fix Tool Argument Schema Handling",
+        "```python\n"
+        "# Coordinator tool: quote/escape special-character identifiers before calling\n"
+        "@tool\n"
+        "def execute_bq_query(query: str) -> str:\n"
+        '    """Execute BigQuery SQL. Quote column identifiers containing hyphens or\n'
+        '    reserved words with backticks, e.g. `revenue-usd`."""\n'
+        "```",
+    ),
+    TITLE_HALLUCINATED_ARGS: (
+        ActionType.PROMPT_REFINEMENT,
+        "Constrain Tool Parameters to Prevent Hallucinated Arguments",
+        "```markdown\n"
+        "### System Instruction Addition\n"
+        "- Call each tool with ONLY the parameters documented in its schema.\n"
+        "- Never invent parameters (e.g. `deep_regex_scan`, `segment_filter_override`).\n"
+        "- If a capability is unavailable, tell the user instead of guessing an argument.\n"
+        "```",
+    ),
+    TITLE_RETRY_LOOP: (
+        ActionType.FALLBACK_RULE,
+        "Add Retry Backoff & Circuit Breaker for Tool Timeouts",
+        "```markdown\n"
+        "### Fallback Rule\n"
+        "- On tool timeout/5xx (e.g. 503/504), retry at most once with exponential backoff.\n"
+        "- Do NOT re-issue the identical call repeatedly; trip a circuit breaker after 2 fails.\n"
+        "- Surface a clear degraded-service message to the user instead of looping.\n"
+        "```",
+    ),
+    TITLE_TOOL_ERROR: (
+        ActionType.TOOL_SCHEMA_PATCH,
+        "Validate Tool Arguments Before Invocation",
+        "```markdown\n"
+        "### Tool Guardrail\n"
+        "Validate required arguments and types before calling the tool; on error, report\n"
+        "the failure to the user rather than proceeding with an incomplete result.\n"
+        "```",
+    ),
+    TITLE_SLA_BREACH: (
+        ActionType.PROMPT_REFINEMENT,
+        "Reduce Multi-Step Reasoning Overhead",
+        "```markdown\n"
+        "### System Instruction Addition\n"
+        "- Prefer direct tool calls; avoid redundant reasoning loops and re-planning.\n"
+        "- Keep trajectories within the latency SLA target.\n"
+        "```",
+    ),
+    TITLE_GROUNDING: (
+        ActionType.FALLBACK_RULE,
+        "Add Grounding Rule for Goal Completion",
+        "```markdown\n"
+        "### Grounding Rule\n"
+        "Derive the final response strictly from tool outputs and user context.\n"
+        "If required data is missing, state assumptions rather than fabricating facts.\n"
+        "```",
+    ),
+}
 
 
 class FlywheelReporter:
@@ -23,78 +93,36 @@ class FlywheelReporter:
     def generate_recommendations(
         self, clusters: list[FailureCluster]
     ) -> list[OptimizationRecommendation]:
-        """Generates optimization recommendations for failure clusters."""
+        """Generates a specific optimization recommendation per failure cluster.
+
+        Each cluster's title selects a targeted remediation (schema quoting fix,
+        hallucinated-argument guardrail, retry/backoff + circuit breaker, etc.) from the
+        shared taxonomy-keyed template table, so the patch matches the actual failure mode.
+        """
         recs: list[OptimizationRecommendation] = []
+        default = (
+            ActionType.PROMPT_REFINEMENT,
+            "Refine Coordinator Instruction",
+            "```markdown\n### System Instruction Addition\nAddress the failure mode above.\n```",
+        )
 
         for idx, cluster in enumerate(clusters, start=1):
-            rec_id = f"REC-{idx:02d}"
-
-            if cluster.category == FailureCategory.TOOL_INTEGRATION:
-                recs.append(
-                    OptimizationRecommendation(
-                        recommendation_id=rec_id,
-                        target_component="geap-tour-coordinator",
-                        cluster_id=cluster.cluster_id,
-                        title=f"Fix Tool Schema Signature for {cluster.title}",
-                        action_type=ActionType.TOOL_SCHEMA_PATCH,
-                        description=(
-                            f"Identified {cluster.frequency} tool integration failure(s). "
-                            f"Root cause: {cluster.root_cause}"
-                        ),
-                        suggested_patch=(
-                            "```python\n"
-                            "# Update ADK tool docstring for column identifier quoting\n"
-                            "@tool\n"
-                            "def execute_bq_query(query: str) -> str:\n"
-                            '    """Executes BigQuery SQL. Quote special column names."""\n'
-                            "```"
-                        ),
-                    )
+            action_type, title_prefix, patch = _REMEDIATION.get(cluster.title, default)
+            recs.append(
+                OptimizationRecommendation(
+                    recommendation_id=f"REC-{idx:02d}",
+                    target_component=self.cfg.target_agent_name,
+                    cluster_id=cluster.cluster_id,
+                    title=f"{title_prefix} ({cluster.title})",
+                    action_type=action_type,
+                    description=(
+                        f"Cluster {cluster.cluster_id} [{cluster.category.value} / "
+                        f"{cluster.loss_pattern}] — {cluster.frequency} occurrence(s). "
+                        f"Root cause: {cluster.root_cause}"
+                    ),
+                    suggested_patch=patch,
                 )
-
-            elif cluster.category == FailureCategory.CONTROL_FLOW:
-                recs.append(
-                    OptimizationRecommendation(
-                        recommendation_id=rec_id,
-                        target_component="geap-tour-coordinator",
-                        cluster_id=cluster.cluster_id,
-                        title=f"Refine System Instruction for Control Flow ({cluster.title})",
-                        action_type=ActionType.PROMPT_REFINEMENT,
-                        description=(
-                            f"Detected {cluster.frequency} control flow retry failure(s). "
-                            f"Root cause: {cluster.root_cause}"
-                        ),
-                        suggested_patch=(
-                            "```markdown\n"
-                            "### System Instruction Addition\n"
-                            "- On 404 / missing resource, DO NOT retry identical parameters.\n"
-                            "- Inform user or request valid parameters if missing.\n"
-                            "```"
-                        ),
-                    )
-                )
-
-            else:  # CONTEXT_MODEL
-                recs.append(
-                    OptimizationRecommendation(
-                        recommendation_id=rec_id,
-                        target_component="geap-tour-coordinator",
-                        cluster_id=cluster.cluster_id,
-                        title=f"Add Fallback Rule for Grounding ({cluster.title})",
-                        action_type=ActionType.FALLBACK_RULE,
-                        description=(
-                            f"Identified {cluster.frequency} grounding / incomplete trace(s). "
-                            f"Root cause: {cluster.root_cause}"
-                        ),
-                        suggested_patch=(
-                            "```markdown\n"
-                            "### Grounding Rule\n"
-                            "Verify that response directly addresses user prompt constraints.\n"
-                            "If required data is missing from tool outputs, state assumptions.\n"
-                            "```"
-                        ),
-                    )
-                )
+            )
 
         return recs
 
@@ -121,6 +149,31 @@ class FlywheelReporter:
             recommendations=recs,
         )
 
+    def _render_metric_summary(self, report: FlywheelReport) -> list[str]:
+        """Per-rubric mean score + pass rate (GEAP adaptive-rubric style summary)."""
+        pass_threshold = 0.7
+        agg: dict[str, list[float]] = {}
+        for res in report.evaluation_results:
+            for m in res.metric_scores:
+                agg.setdefault(m.metric_name, []).append(m.score)
+
+        if not agg:
+            return []
+
+        lines = [
+            "### Rubric Metric Summary",
+            "",
+            "| Metric | Mean Score | Pass Rate (≥ 0.70) |",
+            "| :--- | :---: | :---: |",
+        ]
+        for name in sorted(agg):
+            scores = agg[name]
+            mean = sum(scores) / len(scores)
+            pass_rate = sum(1 for s in scores if s >= pass_threshold) / len(scores)
+            lines.append(f"| `{name}` | {mean:.3f} | {pass_rate:.0%} |")
+        lines.append("")
+        return lines
+
     def render_markdown(self, report: FlywheelReport) -> str:
         """Renders the FlywheelReport into GitHub Flavored Markdown format."""
         health = "🟢 HEALTHY" if report.degraded_traces_count == 0 else "⚠️ ACTION REQUIRED"
@@ -140,11 +193,18 @@ class FlywheelReporter:
             f"| **Average Composite Score** | **{report.average_composite_score:.3f}** / 1.000 |",
             f"| **Overall Cohort Health** | {health} |",
             "",
-            "---",
-            "",
-            "## 2. GEAP Failure Clusters",
-            "",
         ]
+
+        md_lines.extend(self._render_metric_summary(report))
+
+        md_lines.extend(
+            [
+                "---",
+                "",
+                "## 2. GEAP Failure Clusters",
+                "",
+            ]
+        )
 
         if not report.failure_clusters:
             md_lines.append("No degraded execution trajectories were detected in this cohort.")
@@ -155,6 +215,8 @@ class FlywheelReporter:
                     [
                         f"### {cluster.cluster_id}: {cluster.title}",
                         f"* **Category:** `{cluster.category.value}`",
+                        f"* **Loss Pattern:** `{cluster.loss_pattern}`",
+                        f"* **Taxonomy:** `{cluster.taxonomy}`",
                         f"* **Frequency:** {cluster.frequency} occurrence(s)",
                         f"* **Failure Mode:** `{cluster.failure_mode}`",
                         f"* **Root Cause:** {cluster.root_cause}",
