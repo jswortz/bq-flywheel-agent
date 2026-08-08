@@ -112,6 +112,28 @@ def dashboard():
     return PlainTextResponse("dashboard not rendered", status_code=404)
 
 
+@app.get("/tickets.json")
+def tickets_json():
+    """Jira REST v2 create-issue payloads (import-ready)."""
+    from fastapi.responses import FileResponse, PlainTextResponse
+
+    path = os.path.join(_ASSETS_DIR, "tickets.json")
+    if os.path.isfile(path):
+        return FileResponse(path, media_type="application/json")
+    return PlainTextResponse("tickets not rendered", status_code=404)
+
+
+@app.get("/tickets.csv")
+def tickets_csv():
+    """Jira CSV importer file."""
+    from fastapi.responses import FileResponse, PlainTextResponse
+
+    path = os.path.join(_ASSETS_DIR, "tickets.csv")
+    if os.path.isfile(path):
+        return FileResponse(path, media_type="text/csv", filename="flywheel_jira_tickets.csv")
+    return PlainTextResponse("tickets not rendered", status_code=404)
+
+
 @app.get("/healthz")
 def healthz() -> dict[str, str]:
     return {"status": "ok"}
