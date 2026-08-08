@@ -5,6 +5,32 @@ an interactive canvas inside Gemini Enterprise. This is the **GE-verified A2UI p
 party-store-ge-a2ui / geap-tour recipe): GE only renders A2UI over A2A, and it displays a hosted
 **PNG** via a native `Image` component (it does not render inline HTML live).
 
+## Request Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant GE as Gemini Enterprise
+    participant A2A as fast_api_app.py<br/>(A2A server + agent card)
+    participant Exec as agent_executor.py<br/>(FlywheelReportExecutor)
+    participant Data as report_data.py<br/>(snapshot loader)
+    participant UI as ui_builder.py<br/>(+ charts.py)
+
+    GE->>A2A: GET agent-card.json (a2ui v0.8 ext)
+    GE->>A2A: message/send ("show the report")
+    A2A->>Exec: execute(context)
+    Exec->>Data: load_report()
+    alt native cluster Button clicked
+        Exec->>UI: build_detail_command(report, cluster_id)
+    else initial / text turn
+        Exec->>UI: build_overview_command(report)
+    end
+    UI-->>Exec: A2UI command list (Image → hosted PNG)
+    Exec-->>GE: DataParts (mimeType=application/json+a2ui)<br/>+ echoed X-A2A-Extensions
+    GE->>A2A: GET /panels/*.png
+    A2A-->>GE: rendered dashboard PNG
+```
+
 ## Layout
 - `app/fast_api_app.py` — A2A server + agent card (declares the a2ui v0.8 extension, JSONRPC).
 - `app/agent_executor.py` — deterministic executor: emits `application/json+a2ui` DataParts
