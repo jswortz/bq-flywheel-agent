@@ -218,6 +218,25 @@ def _panel_url() -> str:
     return f"{_APP_URL}/panels/{_PANEL_NAME}?v={_panel_version()}"
 
 
+def _asset_version(name: str) -> str:
+    h = hashlib.md5()
+    try:
+        with open(os.path.join(_ASSETS_DIR, name), "rb") as f:
+            h.update(f.read())
+    except OSError:
+        pass
+    return h.hexdigest()[:10]
+
+
+def _cluster_png_url(cluster_id: str) -> str:
+    name = f"cluster_{cluster_id}.png"
+    return f"{_APP_URL}/panels/{name}?v={_asset_version(name)}"
+
+
+def _dashboard_url() -> str:
+    return f"{_APP_URL}/dashboard"
+
+
 SURFACE_ID = "flywheel-report"
 
 
@@ -252,9 +271,10 @@ def build_overview_command(report: dict | None = None) -> List[dict]:
     report = report or load_report()
     comps: list[dict] = [
         _image("hero-img", _panel_url(), "GEAP failure cluster report dashboard"),
+        _text("dash-link", f"📊 Interactive dashboard (charts + copy/pasteable data): {_dashboard_url()}", "body"),
         _text("hdr", "🔎 Drill into a failure cluster:", "body"),
     ]
-    root = ["hero-img", "hdr"]
+    root = ["hero-img", "dash-link", "hdr"]
     for c in report.get("failure_clusters", []):
         cid = c["cluster_id"]
         btn_id, lbl_id = f"btn-{cid}", f"lbl-{cid}"
@@ -297,6 +317,9 @@ def build_detail_command(report: dict, cluster_id: str) -> List[dict]:
         comps.append(_text(cid, text, hint))
         root.append(cid)
 
+    # Per-cluster Vega-Lite chart (exemplar-trace composite scores) at the top.
+    comps.append(_image("d-img", _cluster_png_url(cluster_id), f"{cluster_id} exemplar trace scores"))
+    root.append("d-img")
     add("d-title", f"{c['cluster_id']}: {c['title']}", "heading")
     add("d-cat", f"Category: {c['category']}  ·  Loss pattern: {c.get('loss_pattern', '')}  ·  {c['frequency']}× occurrences")
     add("d-mode", f"Failure mode: {c.get('failure_mode', '')}")
@@ -315,6 +338,7 @@ def build_detail_command(report: dict, cluster_id: str) -> List[dict]:
     add("d-fix-hdr", f"Recommended fix — {rec.get('action_type', 'N/A')}:")
     add("d-fix", rec.get("title", ""))
     add("d-fix-desc", rec.get("description", ""))
+    add("d-dash", f"📊 Full interactive dashboard (copy/pasteable): {_dashboard_url()}")
     # Back button
     comps.append(
         {"id": "back-btn", "component": {"Button": {"child": "lbl-back", "primary": True, "action": {"name": "overview"}}}}

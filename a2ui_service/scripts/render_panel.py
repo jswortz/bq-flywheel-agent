@@ -54,6 +54,14 @@ def main() -> int:
     print("Rendering flywheel failure-cluster dashboard HTML -> PNG ...")
     render_html_to_png(build_flywheel_html(), OUT, width=WIDTH)
     print(f"  wrote {OUT} ({os.path.getsize(OUT):,} bytes)")
+
+    # Altair/Vega-Lite: per-cluster drill-down PNGs (GE canvas) + interactive dashboard HTML.
+    from app.charts import render_all
+    from app.report_data import load_report
+
+    print("Rendering Altair per-cluster PNGs + interactive dashboard ...")
+    for p in render_all(load_report(), ASSETS):
+        print(f"  wrote {p} ({os.path.getsize(p):,} bytes)")
     return 0
 
 

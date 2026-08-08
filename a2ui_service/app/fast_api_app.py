@@ -101,6 +101,17 @@ if os.path.isdir(_ASSETS_DIR):
     app.mount("/panels", StaticFiles(directory=_ASSETS_DIR), name="panels")
 
 
+@app.get("/dashboard")
+def dashboard():
+    """Serve the interactive Vega-Lite + DataTables dashboard (copy/pasteable analytics)."""
+    from fastapi.responses import FileResponse, PlainTextResponse
+
+    path = os.path.join(_ASSETS_DIR, "dashboard.html")
+    if os.path.isfile(path):
+        return FileResponse(path, media_type="text/html")
+    return PlainTextResponse("dashboard not rendered", status_code=404)
+
+
 @app.get("/healthz")
 def healthz() -> dict[str, str]:
     return {"status": "ok"}
