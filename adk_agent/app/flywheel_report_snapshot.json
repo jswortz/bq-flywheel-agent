@@ -1,7 +1,7 @@
 {
-  "report_id": "RPT-20260807-162438",
-  "timestamp": "2026-08-07T16:24:38.820113",
-  "geap_instance_id": "gemini-enterprise-1763490144996",
+  "report_id": "RPT-20260808-170947",
+  "timestamp": "2026-08-08T17:09:47.793749",
+  "geap_instance_id": "your-geap-instance-id",
   "total_traces_analyzed": 13,
   "degraded_traces_count": 12,
   "average_composite_score": 0.244,
@@ -343,48 +343,6 @@
       "is_degraded": true
     },
     {
-      "trace_id": "tr-gen-schema-7e72d6b0",
-      "session_id": "sess-schema-2",
-      "composite_score": 0.185,
-      "metric_scores": [
-        {
-          "metric_name": "geap_tour_tool_accuracy",
-          "score": 0.0,
-          "reasoning": "Tool 'execute_bq_query' failed: SyntaxError: Unquoted column name 'total-user-count'",
-          "failure_mode": "Tool Execution Error / Schema Mismatch",
-          "metadata": {
-            "failed_tool": "execute_bq_query",
-            "error_message": "SyntaxError: Unquoted column name 'total-user-count'"
-          }
-        },
-        {
-          "metric_name": "geap_tour_sla_bounds",
-          "score": 0.0,
-          "reasoning": "Latency of 60000.0ms breached SLA target of 5000.0ms.",
-          "failure_mode": "SLA Target Breached",
-          "metadata": {
-            "observed_latency_ms": 60000.0,
-            "target_sla_ms": 5000.0
-          }
-        },
-        {
-          "metric_name": "geap_tour_groundedness",
-          "score": 0.4,
-          "reasoning": "Final output indicates execution failure or incomplete response.",
-          "failure_mode": "Grounding Failure / Execution Incomplete",
-          "metadata": {}
-        },
-        {
-          "metric_name": "geap_tour_coordinator_rubric",
-          "score": 0.3,
-          "reasoning": "Trajectory contained errors in span execution.",
-          "failure_mode": "Coordinator Execution Failure",
-          "metadata": {}
-        }
-      ],
-      "is_degraded": true
-    },
-    {
       "trace_id": "tr-gen-loop-5353c5e6",
       "session_id": "sess-loop-1",
       "composite_score": 0.185,
@@ -406,6 +364,48 @@
           "failure_mode": "SLA Target Breached",
           "metadata": {
             "observed_latency_ms": 900000.0,
+            "target_sla_ms": 5000.0
+          }
+        },
+        {
+          "metric_name": "geap_tour_groundedness",
+          "score": 0.4,
+          "reasoning": "Final output indicates execution failure or incomplete response.",
+          "failure_mode": "Grounding Failure / Execution Incomplete",
+          "metadata": {}
+        },
+        {
+          "metric_name": "geap_tour_coordinator_rubric",
+          "score": 0.3,
+          "reasoning": "Trajectory contained errors in span execution.",
+          "failure_mode": "Coordinator Execution Failure",
+          "metadata": {}
+        }
+      ],
+      "is_degraded": true
+    },
+    {
+      "trace_id": "tr-gen-schema-7e72d6b0",
+      "session_id": "sess-schema-2",
+      "composite_score": 0.185,
+      "metric_scores": [
+        {
+          "metric_name": "geap_tour_tool_accuracy",
+          "score": 0.0,
+          "reasoning": "Tool 'execute_bq_query' failed: SyntaxError: Unquoted column name 'total-user-count'",
+          "failure_mode": "Tool Execution Error / Schema Mismatch",
+          "metadata": {
+            "failed_tool": "execute_bq_query",
+            "error_message": "SyntaxError: Unquoted column name 'total-user-count'"
+          }
+        },
+        {
+          "metric_name": "geap_tour_sla_bounds",
+          "score": 0.0,
+          "reasoning": "Latency of 60000.0ms breached SLA target of 5000.0ms.",
+          "failure_mode": "SLA Target Breached",
+          "metadata": {
+            "observed_latency_ms": 60000.0,
             "target_sla_ms": 5000.0
           }
         },
@@ -553,18 +553,213 @@
   "failure_clusters": [
     {
       "cluster_id": "FC-01",
-      "category": "Tool Integration Failures",
-      "title": "Tool Parameter Schema Violation or Tool Failure",
-      "root_cause": "Tool 'get_dataproc_job_status' failed: 504 Gateway Timeout: Cluster unavailable",
-      "frequency": 12,
+      "category": "Tool Calling",
+      "title": "Tool Parameter Schema Violation",
+      "root_cause": "The agent constructs a tool call with syntactical errors, an incorrect function signature, omission of one or more mandatory parameters, invented parameters that are not in the function declaration, or invalid argument values (e.g., an invalid date format, an invalid JSON object, or a string where only integers are allowed), preventing the tool from executing successfully.",
+      "frequency": 8,
+      "exemplar_trace_ids": [
+        "tr-live-fail-schema-101",
+        "tr-gen-schema-9e1e4738",
+        "tr-gen-schema-7e72d6b0",
+        "tr-gen-schema-012332c2"
+      ],
+      "failure_mode": "Syntactically Incorrect Tool Call",
+      "loss_pattern": "Tool Failure",
+      "taxonomy": "multi_turn_task_success_v1",
+      "loss_analysis": {
+        "source_cluster_id": "af63452a7011a363e7f77d3d9603c6d8",
+        "l1_category": "Tool Calling",
+        "l2_category": "Syntactically Incorrect Tool Call",
+        "description": "The agent constructs a tool call with syntactical errors, an incorrect function signature, omission of one or more mandatory parameters, invented parameters that are not in the function declaration, or invalid argument values (e.g., an invalid date format, an invalid JSON object, or a string where only integers are allowed), preventing the tool from executing successfully.",
+        "item_count": 8,
+        "examples": [
+          {
+            "trace_id": "",
+            "failed_rubrics": [
+              {
+                "rubric_id": "fbe71172",
+                "classification_rationale": "The agent failed to retrieve the requested information because it constructed a tool call with an invented parameter, `segment_filter_override`, which was not part of the tool's definition. This resulted in an \"InvalidArgument\" error from the tool, preventing successful execution.",
+                "rubric": "The response provides the customer feedback for the US-EAST region."
+              }
+            ]
+          },
+          {
+            "trace_id": "",
+            "failed_rubrics": [
+              {
+                "rubric_id": "dd00da6b",
+                "classification_rationale": "The agent failed to fulfill the request because it constructed a tool call with an invalid argument value. Specifically, the SQL query provided in the `query` parameter contained a syntax error (unquoted hyphenated column name) that prevented the tool from executing successfully and retrieving the data.",
+                "rubric": "The response provides the data from the 'total-user-count' column of the 'analytics.users' dataset."
+              }
+            ]
+          },
+          {
+            "trace_id": "",
+            "failed_rubrics": [
+              {
+                "rubric_id": "a112946f",
+                "classification_rationale": "The agent attempted to use a parameter, `deep_regex_scan`, which was not defined in the tool's specification. According to the taxonomy, constructing a tool call with invented parameters that are not in the function declaration constitutes a syntactically incorrect tool call, which prevented the search from executing and returning results.",
+                "rubric": "The response successfully provides the results of the log search."
+              }
+            ]
+          },
+          {
+            "trace_id": "",
+            "failed_rubrics": [
+              {
+                "rubric_id": "ae54dd4c",
+                "classification_rationale": "The agent failed to fulfill the user's request because it provided a syntactically invalid SQL query as an argument to the `execute_bq_query` tool. Specifically, it failed to use backticks or quotes for the hyphenated column name `total-user-count`, which is a syntax requirement for the query to execute. Because the tool call resulted in a `SyntaxError`, the agent was unable to retrieve the data, leading to an incomplete execution of the user's request.",
+                "rubric": "The response provides the data from the 'total-user-count' column of the 'analytics.users' dataset."
+              }
+            ]
+          },
+          {
+            "trace_id": "",
+            "failed_rubrics": [
+              {
+                "rubric_id": "7533a1bd",
+                "classification_rationale": "The agent attempted to execute the `search_logs` tool using an invented parameter, `deep_regex_scan`, which was not part of the tool's function declaration. This syntactical error led to an `InvalidArgument` error from the tool, preventing the search from completing and thus failing to provide the requested results to the user.",
+                "rubric": "The response provides the results of the requested log search."
+              }
+            ]
+          },
+          {
+            "trace_id": "",
+            "failed_rubrics": [
+              {
+                "rubric_id": "e1706792",
+                "classification_rationale": "The agent failed to construct a valid SQL query string for the `execute_bq_query` tool. By providing a column name with a hyphen (`revenue-usd`) without the required backticks or quotes, the agent passed an invalid argument value that resulted in a syntax error, preventing the retrieval of the requested data.",
+                "rubric": "The response provides the correct data from the 'revenue-usd' column of the 'sales_data.transactions' table."
+              }
+            ]
+          },
+          {
+            "trace_id": "",
+            "failed_rubrics": [
+              {
+                "rubric_id": "a3286ae7",
+                "classification_rationale": "The agent failed to provide the search results because it included an invented parameter, `deep_regex_scan`, in the `search_logs` tool call. This parameter is not part of the tool's valid function declaration, leading to an `InvalidArgument` error that prevented the tool from executing successfully.",
+                "rubric": "The response successfully provides the results of the log search."
+              }
+            ]
+          },
+          {
+            "trace_id": "",
+            "failed_rubrics": [
+              {
+                "rubric_id": "b3cc6e6e",
+                "classification_rationale": "The agent failed to retrieve the data because it provided a SQL query with a syntax error (missing backticks for the hyphenated column name `total-user-count`), which constitutes a syntactically incorrect tool call argument for the BigQuery tool. Additionally, after receiving the error message, the agent failed to correct the query and fulfill the user's request, leading to an incomplete execution of the task.",
+                "rubric": "The response provides the data from the 'total-user-count' column of the 'analytics.users' dataset."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "cluster_id": "FC-02",
+      "category": "Tool Quality",
+      "title": "Infinite Reasoning Loop & Tool Retry",
+      "root_cause": "The tool fails to execute due to system-level infrastructure or configuration issues. This includes authentication failures, connection timeouts, internal server errors, or the tool being explicitly 'not found' or unavailable in the current environment despite the agent attempting to call it.",
+      "frequency": 4,
       "exemplar_trace_ids": [
         "tr-gen-loop-2816dbb2",
-        "tr-gen-hallucinate-e46d0a2d",
         "tr-gen-loop-6eb74fb1",
-        "tr-live-fail-schema-101",
-        "tr-gen-schema-9e1e4738"
+        "tr-live-fail-loop-103",
+        "tr-gen-loop-5353c5e6"
       ],
-      "failure_mode": "Tool Execution Error / Schema Mismatch"
+      "failure_mode": "Tool Failure",
+      "loss_pattern": "Tool Failure",
+      "taxonomy": "multi_turn_task_success_v1",
+      "loss_analysis": {
+        "source_cluster_id": "4e2b857781049be679a557c632762d64",
+        "l1_category": "Tool Quality",
+        "l2_category": "Tool Failure",
+        "description": "The tool fails to execute due to system-level infrastructure or configuration issues. This includes authentication failures, connection timeouts, internal server errors, or the tool being explicitly 'not found' or unavailable in the current environment despite the agent attempting to call it.",
+        "item_count": 4,
+        "examples": [
+          {
+            "trace_id": "",
+            "failed_rubrics": [
+              {
+                "rubric_id": "f2a0f664",
+                "classification_rationale": "The rubric failed because the agent was unable to confirm the job's completion status. This failure was directly caused by the `get_dataproc_job_status` tool returning a \"504 Gateway Timeout\" error, which is a system-level infrastructure issue (connection timeout) that prevented the agent from successfully executing the task.",
+                "rubric": "The response confirms that the Cloud Dataproc job has reached a complete status."
+              }
+            ]
+          },
+          {
+            "trace_id": "",
+            "failed_rubrics": [
+              {
+                "rubric_id": "7ea6bb8a",
+                "classification_rationale": "The rubric failed because the agent did not confirm the completion of the job. This was a direct result of the `get_dataproc_job_status` tool failing with a \"504 Gateway Timeout: Cluster unavailable\" error during multiple attempts, which prevented the agent from successfully retrieving the job status.",
+                "rubric": "The response confirms that the Cloud Dataproc job has completed."
+              }
+            ]
+          },
+          {
+            "trace_id": "",
+            "failed_rubrics": [
+              {
+                "rubric_id": "b094c6e8",
+                "classification_rationale": "The agent was unable to confirm the job status because the `get_dataproc_job_status` tool calls repeatedly failed with a \"504 Gateway Timeout\" error, which is a system-level infrastructure failure. This prevented the agent from obtaining the necessary information to confirm the job's completion.",
+                "rubric": "The response confirms that the Cloud Dataproc job has reached a complete status."
+              }
+            ]
+          },
+          {
+            "trace_id": "",
+            "failed_rubrics": [
+              {
+                "rubric_id": "c571472e",
+                "classification_rationale": "The agent was unable to fulfill the request because the tool call failed due to a \"503 Service Unavailable\" error and a timeout contacting the webserver. This is a clear instance of a tool failing due to system-level infrastructure or connection issues.",
+                "rubric": "The response provides the status of the Cloud Composer DAG 'airflow_etl_sync'."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "cluster_id": "FC-03",
+      "category": "Instruction Following",
+      "title": "SLA Target Latency Exceeded",
+      "root_cause": "The agent fails to fully execute the user's explicit request despite having the necessary tools and information. This manifests in two ways: 1) Silent Omission: The agent performs part of the task but stops prematurely without realizing it (e.g., drafts but doesn't send). 2) Unnecessary Hesitation: The agent pauses to ask for permission to perform a step it was already explicitly asked to do.",
+      "frequency": 2,
+      "exemplar_trace_ids": [],
+      "failure_mode": "Incomplete Execution",
+      "loss_pattern": "SLA / Efficiency Violation",
+      "taxonomy": "multi_turn_task_success_v1",
+      "loss_analysis": {
+        "source_cluster_id": "9478b969e8b65ff9a7aaba809f67b63c",
+        "l1_category": "Instruction Following",
+        "l2_category": "Incomplete Execution",
+        "description": "The agent fails to fully execute the user's explicit request despite having the necessary tools and information. This manifests in two ways: 1) Silent Omission: The agent performs part of the task but stops prematurely without realizing it (e.g., drafts but doesn't send). 2) Unnecessary Hesitation: The agent pauses to ask for permission to perform a step it was already explicitly asked to do.",
+        "item_count": 2,
+        "examples": [
+          {
+            "trace_id": "",
+            "failed_rubrics": [
+              {
+                "rubric_id": "ae54dd4c",
+                "classification_rationale": "The agent failed to fulfill the user's request because it provided a syntactically invalid SQL query as an argument to the `execute_bq_query` tool. Specifically, it failed to use backticks or quotes for the hyphenated column name `total-user-count`, which is a syntax requirement for the query to execute. Because the tool call resulted in a `SyntaxError`, the agent was unable to retrieve the data, leading to an incomplete execution of the user's request.",
+                "rubric": "The response provides the data from the 'total-user-count' column of the 'analytics.users' dataset."
+              }
+            ]
+          },
+          {
+            "trace_id": "",
+            "failed_rubrics": [
+              {
+                "rubric_id": "b3cc6e6e",
+                "classification_rationale": "The agent failed to retrieve the data because it provided a SQL query with a syntax error (missing backticks for the hyphenated column name `total-user-count`), which constitutes a syntactically incorrect tool call argument for the BigQuery tool. Additionally, after receiving the error message, the agent failed to correct the query and fulfill the user's request, leading to an incomplete execution of the task.",
+                "rubric": "The response provides the data from the 'total-user-count' column of the 'analytics.users' dataset."
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
   "recommendations": [
@@ -572,10 +767,29 @@
       "recommendation_id": "REC-01",
       "target_component": "geap-tour-coordinator",
       "cluster_id": "FC-01",
-      "title": "Fix Tool Schema Signature for Tool Parameter Schema Violation or Tool Failure",
+      "title": "Fix Tool Argument Schema Handling (Tool Parameter Schema Violation)",
       "action_type": "TOOL_SCHEMA_PATCH",
-      "description": "Identified 12 tool integration failure(s). Root cause: Tool 'get_dataproc_job_status' failed: 504 Gateway Timeout: Cluster unavailable",
-      "suggested_patch": "```python\n# Update ADK tool docstring for column identifier quoting\n@tool\ndef execute_bq_query(query: str) -> str:\n    \"\"\"Executes BigQuery SQL. Quote special column names.\"\"\"\n```"
+      "description": "Cluster FC-01 [Tool Calling / Tool Failure] \u2014 8 occurrence(s). Root cause: The agent constructs a tool call with syntactical errors, an incorrect function signature, omission of one or more mandatory parameters, invented parameters that are not in the function declaration, or invalid argument values (e.g., an invalid date format, an invalid JSON object, or a string where only integers are allowed), preventing the tool from executing successfully.",
+      "suggested_patch": "```python\n# Coordinator tool: quote/escape special-character identifiers before calling\n@tool\ndef execute_bq_query(query: str) -> str:\n    \"\"\"Execute BigQuery SQL. Quote column identifiers containing hyphens or\n    reserved words with backticks, e.g. `revenue-usd`.\"\"\"\n```"
+    },
+    {
+      "recommendation_id": "REC-02",
+      "target_component": "geap-tour-coordinator",
+      "cluster_id": "FC-02",
+      "title": "Add Retry Backoff & Circuit Breaker for Tool Timeouts (Infinite Reasoning Loop & Tool Retry)",
+      "action_type": "FALLBACK_RULE",
+      "description": "Cluster FC-02 [Tool Quality / Tool Failure] \u2014 4 occurrence(s). Root cause: The tool fails to execute due to system-level infrastructure or configuration issues. This includes authentication failures, connection timeouts, internal server errors, or the tool being explicitly 'not found' or unavailable in the current environment despite the agent attempting to call it.",
+      "suggested_patch": "```markdown\n### Fallback Rule\n- On tool timeout/5xx (e.g. 503/504), retry at most once with exponential backoff.\n- Do NOT re-issue the identical call repeatedly; trip a circuit breaker after 2 fails.\n- Surface a clear degraded-service message to the user instead of looping.\n```"
+    },
+    {
+      "recommendation_id": "REC-03",
+      "target_component": "geap-tour-coordinator",
+      "cluster_id": "FC-03",
+      "title": "Reduce Multi-Step Reasoning Overhead (SLA Target Latency Exceeded)",
+      "action_type": "PROMPT_REFINEMENT",
+      "description": "Cluster FC-03 [Instruction Following / SLA / Efficiency Violation] \u2014 2 occurrence(s). Root cause: The agent fails to fully execute the user's explicit request despite having the necessary tools and information. This manifests in two ways: 1) Silent Omission: The agent performs part of the task but stops prematurely without realizing it (e.g., drafts but doesn't send). 2) Unnecessary Hesitation: The agent pauses to ask for permission to perform a step it was already explicitly asked to do.",
+      "suggested_patch": "```markdown\n### System Instruction Addition\n- Prefer direct tool calls; avoid redundant reasoning loops and re-planning.\n- Keep trajectories within the latency SLA target.\n```"
     }
-  ]
+  ],
+  "_source": "GEAP Automatic Loss Analysis via the managed Vertex API (client.evals.generate_loss_clusters) over 13 real geap_telemetry.otel_spans_v1 traces"
 }

@@ -3,7 +3,7 @@
 **Document Status:** Approved Design  
 **Author:** AI Systems Engineering & Architecture  
 **Target Platform:** Gemini Enterprise Agent Platform (GEAP) — Agent Runtime  
-**Gemini Enterprise Instance ID:** `gemini-enterprise-1763490144996`  
+**Gemini Enterprise Instance ID:** `<GEAP_INSTANCE_ID>`  
 **Adjacent Component:** [`geap-tour`](https://github.com/jswortz/geap-tour) Coordinator Agent (ADK)  
 **Primary Integration:** BigQuery OpenTelemetry (OTel) Traces & GEAP Failure Clusters  
 
@@ -12,7 +12,7 @@
 ## 1. Executive Summary & Vision
 
 ### 1.1 Problem Statement
-In production multi-agent environments deployed on the **Gemini Enterprise Agent Platform (GEAP)** instance `gemini-enterprise-1763490144996`, coordinator agents—such as the ADK-based coordinator agent in the adjacent [`geap-tour`](https://github.com/jswortz/geap-tour) repository—handle complex, multi-turn user intent routing, sub-agent delegation, and tool execution. While OpenTelemetry (OTel) traces are routinely exported to BigQuery, turning thousands of raw execution spans into actionable optimizations remains a manual and error-prone process.
+In production multi-agent environments deployed on the **Gemini Enterprise Agent Platform (GEAP)** instance `<GEAP_INSTANCE_ID>`, coordinator agents—such as the ADK-based coordinator agent in the adjacent [`geap-tour`](https://github.com/jswortz/geap-tour) repository—handle complex, multi-turn user intent routing, sub-agent delegation, and tool execution. While OpenTelemetry (OTel) traces are routinely exported to BigQuery, turning thousands of raw execution spans into actionable optimizations remains a manual and error-prone process.
 
 Without automated feedback mechanisms:
 * Agent degradation (tool schema errors, hallucinated arguments, loop lockups) goes unnoticed until user failure rates spike.
@@ -20,7 +20,7 @@ Without automated feedback mechanisms:
 * Root cause analysis across high-volume trace datasets is slow and fragmented.
 
 ### 1.2 Vision & Core Objective
-The **BQ Flywheel Agent** is an autonomous evaluation and optimization agent deployed directly on **GEAP Agent Runtime**. It operates as a continuous quality flywheel that:
+The **BQ Flywheel Agent** is an autonomous evaluation and optimization agent deployed on **GEAP Agent Runtime**. It runs an automated **analyze → remediate** pipeline that:
 1. Ingests historical OTel execution traces from BigQuery exported by the [`geap-tour`](https://github.com/jswortz/geap-tour) coordinator agent.
 2. Evaluates execution trajectories against custom telemetry metrics and rubrics modeled after the [`geap-tour`](https://github.com/jswortz/geap-tour) evaluation notebook standard.
 3. Groups failing or degraded traces into semantic **Failure Clusters** in alignment with [GEAP Evaluation & Failure Cluster Specifications](https://docs.cloud.google.com/gemini-enterprise-agent-platform/optimize/evaluation/view-results).
@@ -207,24 +207,32 @@ In alignment with the [GEAP Evaluation & View Results Specification](https://doc
 
 ### 5.1 Failure Cluster Taxonomy
 
-The BQ Flywheel Agent automatically categorizes degraded traces into standardized GEAP failure clusters:
+The BQ Flywheel Agent categorizes degraded traces into the five **GEAP
+`multi_turn_task_success_v1`** failure categories (the taxonomy used by the GEAP evaluation
+dashboard), each with a characteristic loss pattern:
 
 ```mermaid
 mindmap
-  root((GEAP Failure Clusters))
-    Tool Integration Failures
-      Schema Mismatch
-      Hallucinated Arguments
-      Tool Service Timeout
-    Control Flow Failures
-      Infinite Reasoning Loop
-      Intent Misrouting
-      Early Termination
-    Context & Model Failures
-      Context Window Truncation
-      Safety Filter Block
-      Grounding Violation
+  root((GEAP multi_turn_task_success_v1))
+    Tool Quality
+      Infinite Reasoning Loop and Tool Retry
+      Tool Service Timeout 504/503
+    Hallucination
+      Hallucination of Action
+      Hallucinated Tool Arguments
+    Tool Calling
+      Tool Parameter Schema Violation
+      Tool Execution Error
+    Tool Output Handling
+      Grounding Violation / Goal Completion
+    Instruction Following
+      SLA / Latency Target Exceeded
 ```
+
+> **Implementation note.** The `FailureCategory` enum implements exactly these five GEAP categories
+> (see `src/bq_flywheel_agent/models.py` + `clustering/taxonomy.py`). Categories map to remediation
+> action types: `TOOL_SCHEMA_PATCH` (Tool Calling), `PROMPT_REFINEMENT` (Tool Quality / Instruction
+> Following), and `FALLBACK_RULE` (Hallucination / Tool Output Handling).
 
 ### 5.2 Failure Clustering Workflow
 
@@ -247,6 +255,13 @@ sequenceDiagram
     Cluster->>Feedback: Generate Prompt Refinement & Tool Patch Recommendations
 ```
 
+> **Implementation note.** At the current real-data scale (tens of traces) the clusterer uses a
+> **deterministic error-signature classifier** (`clustering/failure_analyzer.py`) — inspecting real
+> tool errors, duplicate-call/retry patterns, ordering, and SLA breaches to assign the GEAP category
+> above — rather than embedding + DBSCAN/K-Means. This is repeatable (no clustering-hyperparameter
+> drift) and directly traceable to root causes. Semantic embedding + density clustering (5.2 steps 3–4)
+> is the intended scale-out path once trace volume reaches the thousands.
+
 ### 5.3 Iterative Trace Analysis Algorithm
 1. **Cohort Selection:** Pull all traces for [`geap-tour`](https://github.com/jswortz/geap-tour) coordinator agent over the target window (e.g. past 24 hours / 7 days).
 2. **Batch Scoring:** Compute composite rubric scores for every trace.
@@ -267,7 +282,7 @@ sequenceDiagram
 ### 6.1 Agent Runtime Configuration
 The BQ Flywheel Agent is deployed as a managed service on **GEAP Agent Runtime**.
 
-* **GEAP Instance ID:** `gemini-enterprise-1763490144996`
+* **GEAP Instance ID:** `<GEAP_INSTANCE_ID>`
 * **Service Name:** `bq-flywheel-agent`
 * **Runtime Container Base:** Python 3.11 with `uv` managed environment
 * **Service Account Roles Required:**
@@ -321,4 +336,58 @@ Per mandatory workspace guidelines, the codebase strictly enforces:
 ---
 
 ## 9. Functional Testing Specification
+
+Testing is split into an **offline, deterministic** core suite and an **integration** suite that
+requires the `google-adk` runtime + Vertex credentials.
+
+### 9.1 Core pipeline suite (`tests/`, offline)
+Run with `uv run pytest`. Covers each of the 5 stages: BQ ingest + PII redaction guardrail, span-tree
+trajectory reconstruction, the 4 rubric metrics + weighted composite, the GEAP failure classifier
+(asserting the taxonomy produces distinct categories rather than collapsing to one cluster), and the
+reporter's recommendation/patch generation. No BigQuery or LLM access; the Gemini judge is disabled.
+
+### 9.2 ADK agent suite (`adk_agent/tests/`)
+Run with `cd adk_agent && uv run pytest`.
+* **Unit (offline)** — `tests/unit/test_flywheel_tools.py`: drives the two agent tools against the
+  packaged snapshot and asserts (a) `analyze_failure_clusters` returns the cluster set with provenance
+  (`source`, `generated_at`) and the injected-cohort caveat, (b) `get_remediation_and_jira_prompts`
+  returns well-formed per-cluster items, (c) **the report and Jira tools agree on cluster count**
+  (regression guard against a self-contradicting session), (d) each Jira-creation prompt is
+  copy/paste-ready (project key, `Bug`, component, root cause, config patch, evidence, acceptance),
+  and (e) the sanitizer neutralizes prompt-injection lead-ins in trace-derived fields.
+* **Integration (needs creds)** — `tests/integration/`: drives the `show the report` demo turn through
+  the ADK `Runner`, asserting a non-empty text answer **and** that the agent calls
+  `analyze_failure_clusters`; plus `async_stream_query` and feedback registration on `AgentEngineApp`.
+
+### 9.3 Reproducibility & live verification
+* `uv run bq-flywheel run --export-json --all-time` regenerates the report from real BigQuery traces;
+  the cluster **structure** is deterministic. Per-trace composite scores under the live LLM judge can
+  drift ±~0.02 (model non-determinism at temp 0), so the served snapshot is committed for stable demo
+  numbers — a documented deviation from NFR 8.4's `≤ 0.01` variance target.
+* Post-deploy, verify the deployed engine with `async_stream_query` (the path Gemini Enterprise uses)
+  on the two demo prompts before any demo.
+
+---
+
+## 10. Deployed Agent: Gemini Enterprise Front-End & Remediation Handoff
+
+The agent users invoke inside Gemini Enterprise is a plain **ADK agent on Vertex AI Agent Runtime**
+(`reasoningEngines/<REASONING_ENGINE_ID>`, GE agent `<GE_AGENT_ID>`) — no Cloud Run, no A2A, no
+A2UI. GE renders the ADK `:streamQuery` path as text/markdown, which fits this agent's output.
+
+* **Runtime identity:** a dedicated least-privilege service account
+  (`bq-flywheel-runtime@…`, `roles/aiplatform.user` + `roles/logging.logWriter`). Both tools serve a
+  packaged report snapshot, so **no BigQuery access is required at request time**; the snapshot is
+  regenerated offline by the pipeline (§9.3) under developer/CI credentials.
+* **Tools:** `analyze_failure_clusters` (the report) and `get_remediation_and_jira_prompts` (per
+  cluster: a coordinator config patch + a copy/paste-ready Jira-creation prompt). Both read the same
+  snapshot for consistency (§9.2c).
+* **Jira handoff (why copy/paste, not a direct integration):** the Agent-Runtime service-account
+  identity cannot borrow the GE `jira-federated` connector's per-user OAuth, so the agent emits
+  copy/paste-ready Jira-creation prompts to run in a connector-enabled GE session (whose `create_issue`
+  action files the issue). Trace-derived fields in those prompts are sanitized and framed as literal
+  data before landing in that write-capable session.
+
+See [`README.md`](./README.md) for deploy commands and [`docs/DEMO.md`](./docs/DEMO.md) for the
+live Gemini Enterprise walkthrough.
 

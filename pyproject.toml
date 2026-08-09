@@ -13,6 +13,11 @@ dependencies = [
     "ruff>=0.4.0",
 ]
 
+[project.optional-dependencies]
+# Managed GEAP Automatic Loss Analysis (client.evals.generate_loss_clusters). Heavy + optional;
+# only needed for `bq-flywheel run --use-vertex-loss-analysis`. Imported lazily.
+vertex = ["google-cloud-aiplatform[evaluation]>=1.156.0"]
+
 [project.scripts]
 bq-flywheel = "bq_flywheel_agent.cli:main"
 
@@ -36,3 +41,8 @@ ignore = []
 
 [tool.ruff.lint.isort]
 known-first-party = ["bq_flywheel_agent"]
+
+[tool.pytest.ini_options]
+# The core pipeline suite. The deployable ADK agent has its own suite that needs the
+# `google-adk` runtime (run it with `cd adk_agent && uv run pytest`).
+testpaths = ["tests"]

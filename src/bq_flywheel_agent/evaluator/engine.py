@@ -41,7 +41,7 @@ class RubricEvaluator:
 
         # Composite score (weighted mean: tool=0.35, groundedness=0.35, sla=0.15, custom=0.15)
         weights = [0.35, 0.15, 0.35, 0.15]
-        composite = sum(m.score * w for m, w in zip(metrics, weights))
+        composite = sum(m.score * w for m, w in zip(metrics, weights, strict=False))
         composite_score = round(max(0.0, min(1.0, composite)), 3)
 
         is_degraded = composite_score < self.cfg.failure_cluster_threshold or trajectory.is_error

@@ -2,7 +2,7 @@
 and optimization recommendations.
 """
 
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -111,16 +111,27 @@ class EvaluationResult(BaseModel):
     is_degraded: bool = False
 
 
-class FailureCategory(str, Enum):
-    """Taxonomy of GEAP failure categories."""
+class FailureCategory(StrEnum):
+    """GEAP Automatic Loss Analysis taxonomy (``multi_turn_task_success_v1``).
 
-    TOOL_INTEGRATION = "Tool Integration Failures"
-    CONTROL_FLOW = "Control Flow Failures"
-    CONTEXT_MODEL = "Context & Model Failures"
+    Categories mirror the official GEAP Evaluation & Failure Cluster specification
+    (docs.cloud.google.com/gemini-enterprise-agent-platform/optimize/evaluation/view-results).
+    """
+
+    HALLUCINATION = "Hallucination"
+    INSTRUCTION_FOLLOWING = "Instruction Following"
+    TOOL_CALLING = "Tool Calling"
+    TOOL_OUTPUT_HANDLING = "Tool Output Handling"
+    TOOL_QUALITY = "Tool Quality"
 
 
 class FailureCluster(BaseModel):
-    """GEAP Failure Cluster grouping degraded trajectories."""
+    """GEAP Failure Cluster grouping degraded trajectories.
+
+    ``category`` + ``loss_pattern`` follow the GEAP Automatic Loss Analysis model:
+    each failure is classified into a predefined loss pattern under a taxonomy category,
+    then grouped into a semantic cluster.
+    """
 
     cluster_id: str
     category: FailureCategory
@@ -129,9 +140,15 @@ class FailureCluster(BaseModel):
     frequency: int = 0
     exemplar_trace_ids: list[str] = Field(default_factory=list)
     failure_mode: str = ""
+    loss_pattern: str = ""
+    taxonomy: str = "multi_turn_task_success_v1"
+    # Full native detail from the managed GEAP Automatic Loss Analysis API
+    # (client.evals.generate_loss_clusters): source cluster id, l1/l2 categories, description, and
+    # per-example failed rubrics + rationales. None when produced by the deterministic clusterer.
+    loss_analysis: dict[str, Any] | None = None
 
 
-class ActionType(str, Enum):
+class ActionType(StrEnum):
     """Type of optimization recommendation."""
 
     PROMPT_REFINEMENT = "PROMPT_REFINEMENT"
